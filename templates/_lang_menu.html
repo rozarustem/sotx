@@ -1,0 +1,14 @@
+{% load pos_tags static %}
+{# Compact language switch: current flag in the top bar, the three languages in a drop-down. #}
+<details class="dropdown lang-menu">
+  <summary title="{% t 'language' %}" aria-label="{% t 'language' %}">
+    <img class="flag" src="{% static 'img/flags/'|add:lang|add:'.svg' %}" alt="{{ lang|upper }}">
+  </summary>
+  <div class="dropdown-panel">
+    {% for code, label in languages %}
+    <a href="{% url 'set_language' code %}" class="{% if code == lang %}on{% endif %}">
+      <img class="flag" src="{% static 'img/flags/'|add:code|add:'.svg' %}" alt="">{{ label }}
+    </a>
+    {% endfor %}
+  </div>
+</details>

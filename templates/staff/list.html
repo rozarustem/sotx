@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'staff' %}{% endblock %}
+{% block content %}
+<div class="bar"><span class="muted">{{ users|length }} {% t 'employee' %}</span><a class="btn primary" href="{% url 'staff_new' %}">+ {% t 'new_employee' %}</a></div>
+<div class="table-wrap"><table>
+  <thead><tr><th>{% t 'full_name' %}</th><th>{% t 'username' %}</th><th>{% t 'phone' %}</th><th>{% t 'role' %}</th><th>{% t 'branch' %}</th><th>{% t 'account' %}</th>
+    <th>{% t 'permissions' %}</th><th>{% t 'status' %}</th><th></th></tr></thead>
+  {% for u in users %}
+  <tr class="{% if not u.is_active %}muted{% endif %}">
+    <td><span class="inline"><span class="avatar">{{ u.display_name|first|upper }}</span><b>{{ u.get_full_name|default:u.username }}</b></span></td>
+    <td>{{ u.username }}</td><td>{{ u.phone }}</td><td><span class="badge info">{% role_label u.role %}</span></td>
+    <td>{{ u.branch|default:"" }}{% if not u.branch %}<span class="muted">{% t 'all_branches' %}</span>{% endif %}</td>
+    <td>{% for r in u.registers.all %}<span class="badge info">{{ r.name }}</span> {% empty %}<span class="muted">—</span>{% endfor %}</td>
+    <td>{% if u.is_owner %}<span class="badge ok">{% t 'all' %}</span>{% else %}{% for p in u.permissions %}<span class="badge">{% t p %}</span> {% endfor %}{% endif %}</td>
+    <td>{% if u.is_active %}<span class="badge ok">{% t 'active' %}</span>{% else %}<span class="badge">{% t 'inactive' %}</span>{% endif %}</td>
+    <td class="actions"><a href="{% url 'staff_edit' u.pk %}">{% t 'edit' %}</a></td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

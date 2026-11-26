@@ -1,0 +1,20 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block title %}{% t 'platform' %} · {{ brand }}{% endblock %}
+{% block topbar %}{% include 'platform/_header.html' %}{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h2 class="green">✓ {{ shop.name }}</h2>
+  <p>{% t 'shop_created' %}</p>
+  <div class="list-rows">
+    <div><span class="muted">URL</span><b>{{ request.scheme }}://{{ request.get_host }}{% url 'login' %}</b></div>
+    <div><span class="muted">{% t 'username' %}</span><b>{{ username }}</b></div>
+    <div><span class="muted">{% t 'password' %}</span><b>{{ password }}</b></div>
+    <div><span class="muted">{% t 'paid_until' %}</span><b>{{ shop.paid_until|date:"d.m.Y" }}</b></div>
+  </div>
+  <p class="muted">⚠ {% t 'shown_once' %}</p>
+  <div class="form-actions">
+    <a class="btn primary" href="{% url 'platform_list' %}">{% t 'shops' %}</a>
+    <a class="btn" href="{% url 'platform_new' %}">+ {% t 'new_shop' %}</a>
+  </div>
+</div>
+{% endblock %}

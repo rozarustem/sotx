@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block body_class %}{% endblock %}
+{% block content %}
+<div class="auth">
+  <div class="card center">
+    <div class="logo"><span class="logo-mark">{{ brand|first }}</span><span class="logo-text"><b>{% if org %}{{ org.name }}{% else %}{{ brand }}{% endif %}</b><small>{% t 'access_closed' %}</small></span></div>
+    <h2>🔒 {% t 'access_closed' %}</h2>
+    {% if not org %}<p>{% t 'no_shop_text' %}</p>
+    {% elif not org.is_active %}<p>{% t 'shop_blocked_text' %}</p>
+    {% else %}<p>{% t 'subscription_expired' %}</p><p class="muted">{% t 'paid_until' %}: {{ org.paid_until|date:"d.m.Y" }}</p>{% endif %}
+    <p class="muted">{% t 'contact_seller' %}</p>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn primary wide">{% t 'logout' %}</button></form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'purchases' %}{% endblock %}
+{% block content %}
+{% include 'purchasing/_tabs.html' %}
+<div class="bar">
+  <form method="get" class="filters" style="margin:0">
+    <select name="supplier"><option value="">{% t 'supplier' %}: {% t 'all' %}</option>
+      {% for s in suppliers %}<option value="{{ s.pk }}" {% if f.supplier == s.pk|stringformat:'s' %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+    <select name="status"><option value="">{% t 'status' %}: {% t 'all' %}</option>
+      <option value="draft" {% if f.status == 'draft' %}selected{% endif %}>{% t 'draft' %}</option>
+      <option value="received" {% if f.status == 'received' %}selected{% endif %}>{% t 'received' %}</option></select>
+    <label>{% t 'from' %} <input type="date" name="from" value="{{ f.from }}"></label>
+    <label>{% t 'to' %} <input type="date" name="to" value="{{ f.to }}"></label>
+    <button class="btn">{% t 'filter' %}</button>
+  </form>
+  <a class="btn primary" href="{% url 'purchase_new' %}">+ {% t 'new_purchase' %}</a>
+</div>
+<div class="table-wrap"><table>
+  <thead><tr><th>№</th><th>{% t 'date' %}</th><th>{% t 'supplier' %}</th><th>{% t 'warehouse' %}</th><th>{% t 'invoice_no' %}</th>
+    <th class="num">{% t 'total' %}</th><th class="num">{% t 'paid' %}</th><th class="num">{% t 'debt_left' %}</th><th>{% t 'status' %}</th><th></th></tr></thead>
+  {% for p in purchases %}
+  <tr><td>{{ p.pk }}</td><td>{{ p.date|date:"d.m.Y" }}</td><td>{{ p.supplier|default_if_none:"" }}{% if not p.supplier %}<span class="muted">{% t 'self_purchase' %}</span>{% endif %}</td>
+    <td>{{ p.warehouse }}</td><td>{{ p.invoice_no }}</td><td class="num"><b>{{ p.total|money }}</b></td><td class="num">{{ p.paid|money }}</td>
+    <td class="num {% if p.debt > 0 and p.status == 'received' %}red{% endif %}">{% if p.status == 'received' %}{{ p.debt|money }}{% endif %}</td>
+    <td>{% if p.status == 'received' %}<span class="badge ok">{% t 'received' %}</span>{% else %}<span class="badge warn">{% t 'draft' %}</span>{% endif %}</td>
+    <td class="actions"><a href="{% url 'purchase_detail' p.pk %}">{% t 'open' %}</a></td></tr>
+  {% empty %}<tr><td colspan="10" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

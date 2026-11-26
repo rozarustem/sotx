@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'new_purchase' %}{% endblock %}
+{% block content %}
+{% include 'purchasing/_tabs.html' %}
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="card-head"><h2>{% t 'new_purchase' %}</h2><a class="btn sm" href="{% url 'supplier_new' %}" target="_blank">+ {% t 'new_supplier' %}</a></div>
+  {% include '_fields.html' with wide="note" %}
+  {% include '_doc_items.html' with cols="cost" %}
+  <div class="form-actions">
+    <button class="btn primary">{% t 'save' %}</button>
+    <a class="btn" href="{% url 'purchase_list' %}">{% t 'cancel' %}</a>
+  </div>
+</form>
+{% endblock %}

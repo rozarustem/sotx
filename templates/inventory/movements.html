@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'movements' %}: {{ product.name }}{% endblock %}
+{% block content %}
+{% include 'inventory/_product_tabs.html' %}
+<div class="bar"><a class="btn" href="{% url 'product_edit' product.pk %}">← {{ product.name }}</a></div>
+<div class="table-wrap"><table>
+  <thead><tr><th>{% t 'date' %}</th><th>{% t 'warehouse' %}</th><th>{% t 'kind' %}</th><th class="num">{% t 'qty' %}</th>
+    <th class="num">{% t 'balance_after' %}</th><th>{% t 'reason' %}</th><th>{% t 'note' %}</th><th>{% t 'user' %}</th></tr></thead>
+  {% for m in movements %}
+  <tr><td>{{ m.created_at|date:"d.m.Y H:i" }}</td><td>{{ m.warehouse.name }}</td><td><span class="badge">{% with 'mv_'|add:m.kind as key %}{% t key %}{% endwith %}</span></td>
+    <td class="num {% if m.quantity > 0 %}green{% else %}red{% endif %}">{% if m.quantity > 0 %}+{% endif %}{{ m.quantity|qty }}</td>
+    <td class="num">{{ m.balance_after|qty }}</td><td>{{ m.reason|default:"" }}</td><td>{% ref_label m.reference %}</td><td>{{ m.user.display_name|default:"" }}</td></tr>
+  {% empty %}<tr><td colspan="8" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

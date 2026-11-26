@@ -1,0 +1,12 @@
+{% load pos_tags %}
+<header class="topbar">
+  <a class="logo" href="{% url 'platform_list' %}" style="padding:0"><span class="logo-mark">{{ brand|first }}</span>
+    <span class="logo-text"><b>{% t 'platform' %}</b><small>{{ brand }}</small></span></a>
+  <h1 class="page-title"></h1>
+  <div class="top-right">
+    <a class="btn sm" href="{% url 'platform_defaults' %}">⚙ {% t 'platform_defaults' %}</a>
+    <a class="btn sm" href="{% url 'admin:index' %}">Django admin</a>
+    {% include '_lang_menu.html' %}
+    {% include '_profile_menu.html' %}
+  </div>
+</header>

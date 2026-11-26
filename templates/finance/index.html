@@ -1,0 +1,115 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'finance' %}{% endblock %}
+{% block content %}
+<div class="finance">
+  <aside class="reg-column">
+    {% if user.is_owner %}<a class="btn wide add-register" href="{% url 'account_new' %}">+ {% t 'add_register' %}</a>{% endif %}
+    <div class="reg-list" data-live="registers">
+      {% for a in accounts %}
+      <article class="reg-card{% if f.account == a.pk|stringformat:'s' %} on{% endif %}">
+        <div class="reg-info">
+          <div class="reg-total">
+            <button type="button" class="reg-eye" data-balance-toggle title="{% t 'show_hide' %}" aria-label="{% t 'show_hide' %}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+            <b data-balance>{{ a.total|money }}</b>
+          </div>
+          <h3>{{ a.name }}</h3>
+          <small>{% if a.responsible %}{{ a.responsible.display_name }}{% else %}{% t 'no_responsible' %}{% endif %} · {{ a.branch.name }}</small>
+          <dl class="reg-split" data-balance>
+            <div><dt>{% t 'cash' %}</dt><dd>{{ a.balance_cash|money }}</dd></div>
+            <div><dt>{% t 'card' %}</dt><dd>{{ a.balance_card|money }}</dd></div>
+            <div><dt>{% t 'transfer' %}</dt><dd>{{ a.balance_transfer|money }}</dd></div>
+          </dl>
+        </div>
+        <div class="reg-side">
+          <div class="reg-buttons">
+            <button type="button" class="btn sm reg-in" data-open-dialog="incomeDialog" data-set-account="{{ a.pk }}">+ {% t 'kind_income' %}</button>
+            <button type="button" class="btn sm reg-out" data-open-dialog="expenseDialog" data-set-account="{{ a.pk }}">− {% t 'kind_expense' %}</button>
+            <button type="button" class="btn sm reg-move" data-open-dialog="moveDialog" data-set-source="{{ a.pk }}">⇄ {% t 'move_money' %}</button>
+            <a class="btn sm reg-more" href="?account={{ a.pk }}">··· {% t 'more' %}</a>
+          </div>
+          {% if user.is_owner %}
+          <div class="reg-tools">
+            <a class="reg-tool" href="{% url 'account_edit' a.pk %}" title="{% t 'edit' %}" aria-label="{% t 'edit' %}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg></a>
+            <form method="post" action="{% url 'account_delete' a.pk %}" onsubmit="return confirm('{% t 'confirm_delete' %}')">{% csrf_token %}
+              <button class="reg-tool danger" title="{% t 'delete' %}" aria-label="{% t 'delete' %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+            </form>
+          </div>
+          {% endif %}
+        </div>
+      </article>
+      {% empty %}<div class="card muted">{% t 'no_data' %}</div>{% endfor %}
+    </div>
+  </aside>
+
+  <section class="fin-main">
+    <div class="method-totals" data-live="method-totals">
+      {% for method, total in method_totals %}
+      <a class="method-total{% if f.method == method %} on{% endif %}" href="?method={{ method }}">
+        <span>{% t method %}</span><b data-balance>{{ total|money }}</b>
+      </a>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <form method="get" class="fin-search">
+        <details class="fin-filters"{% if f.method or f.kind or f.flow or f.from or f.to or f.account %} open{% endif %}>
+          <summary class="btn" title="{% t 'filter' %}" aria-label="{% t 'filter' %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h18l-7 8v6l-4-2v-4L3 5z"/></svg></summary>
+          <div class="filters">
+            <select name="account"><option value="">{% t 'account' %}: {% t 'all' %}</option>
+              {% for a in all_accounts %}<option value="{{ a.pk }}" {% if f.account == a.pk|stringformat:'s' %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+            <select name="method"><option value="">{% t 'pay_method' %}: {% t 'all' %}</option>
+              {% for m in methods %}<option value="{{ m }}" {% if f.method == m %}selected{% endif %}>{% t m %}</option>{% endfor %}</select>
+            <select name="kind"><option value="">{% t 'kind' %}: {% t 'all' %}</option>
+              {% for k in kinds %}<option value="{{ k }}" {% if f.kind == k %}selected{% endif %}>{% kind_label k %}</option>{% endfor %}</select>
+            <select name="flow"><option value="">±</option><option value="in" {% if f.flow == 'in' %}selected{% endif %}>{% t 'in_flow' %}</option>
+              <option value="out" {% if f.flow == 'out' %}selected{% endif %}>{% t 'out_flow' %}</option></select>
+            <input type="date" name="from" value="{{ f.from }}"> <input type="date" name="to" value="{{ f.to }}">
+          </div>
+        </details>
+        <input type="search" name="q" value="{{ f.q }}" placeholder="{% t 'search' %}" aria-label="{% t 'search' %}">
+        <button class="btn primary">{% t 'search' %}</button>
+        {% if f %}<a class="btn" href="?">{% t 'reset' %}</a>{% endif %}
+      </form>
+      <div class="card-head fin-head"><h3>{% t 'transactions' %}</h3>
+        <span class="inline"><span class="badge ok">+{{ sums.income|default:0|money }}</span><span class="badge bad">{{ sums.expense|default:0|money }}</span></span></div>
+      <div class="table-wrap" data-live="transactions"><table>
+        <thead><tr><th>{% t 'date' %}</th><th>{% t 'account' %}</th><th>{% t 'kind' %}</th><th>{% t 'note' %}</th><th class="num">{% t 'amount' %}</th><th class="num">{% t 'balance_after' %}</th></tr></thead>
+        {% for tx in transactions %}
+        <tr><td>{{ tx.created_at|date:"d.m.Y H:i" }}<br><small class="muted">{{ tx.user.display_name|default:"" }}</small></td>
+          <td>{{ tx.account.name }}<br><small class="muted">{{ tx.account.branch.name }}</small></td>
+          <td><span class="badge">{% kind_label tx.kind %}</span><br><small class="muted">{% method_label tx.method %}</small></td><td>{% ref_label tx.reference %} {{ tx.note }}</td>
+          <td class="num {% if tx.amount > 0 %}green{% else %}red{% endif %}"><b>{% if tx.amount > 0 %}+{% endif %}{{ tx.amount|money }}</b></td>
+          <td class="num muted">{{ tx.balance_after|money }}</td></tr>
+        {% empty %}<tr><td colspan="6" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+      </table></div>
+    </div>
+  </section>
+</div>
+<dialog id="moveDialog" class="dialog-box">
+  <form method="post" action="{% url 'money_move' %}">{% csrf_token %}
+    <h3>⇄ {% t 'move_money' %}</h3>
+    {% include '_fields.html' with form=move_form %}
+    <div class="form-actions">
+      <button class="btn primary">{% t 'move_money' %}</button>
+      <button type="button" class="btn" data-close-dialog>{% t 'cancel' %}</button>
+    </div>
+  </form>
+</dialog>
+{% for direction, dialog_id, title_key, dialog_form in cash_dialogs %}
+<dialog id="{{ dialog_id }}" class="dialog-box">
+  <form method="post" action="{% url 'money_cash' direction %}">{% csrf_token %}
+    <h3 class="{% if direction == 'in' %}green{% else %}red{% endif %}">{% if direction == 'in' %}+{% else %}−{% endif %} {% t title_key %}</h3>
+    {% include '_fields.html' with form=dialog_form %}
+    <div class="form-actions">
+      <button class="btn {% if direction == 'in' %}success{% else %}danger{% endif %}">{% t 'save' %}</button>
+      <button type="button" class="btn" data-close-dialog>{% t 'cancel' %}</button>
+    </div>
+  </form>
+</dialog>
+{% endfor %}
+{% endblock %}

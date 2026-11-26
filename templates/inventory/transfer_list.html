@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% if internal %}{% t 'internal_transfers' %}{% else %}{% t 'branch_transfers' %}{% endif %}{% endblock %}
+{% block content %}
+{% include 'inventory/_wh_tabs.html' %}
+<div class="bar"><span></span>
+  <a class="btn primary" href="{% url 'transfer_new' %}?kind={% if internal %}internal{% else %}branch{% endif %}">+ {% t 'new_transfer' %}</a></div>
+<div class="table-wrap"><table>
+  <thead><tr><th>№</th><th>{% t 'date' %}</th><th>{% t 'source' %}</th><th>{% t 'target' %}</th><th>{% t 'reason' %}</th>
+    <th>{% t 'status' %}</th><th>{% t 'user' %}</th><th></th></tr></thead>
+  {% for tr in transfers %}
+  <tr><td>{{ tr.pk }}</td><td>{{ tr.created_at|date:"d.m.Y H:i" }}</td><td>{{ tr.source }}</td><td>{{ tr.target }}</td>
+    <td>{{ tr.reason|default:"" }}</td>
+    <td>{% if tr.status == 'done' %}<span class="badge ok">{% t 'done' %}</span>{% else %}<span class="badge warn">{% t 'draft' %}</span>{% endif %}</td>
+    <td>{{ tr.user.display_name|default:"" }}</td><td class="actions"><a href="{% url 'transfer_detail' tr.pk %}">{% t 'open' %}</a></td></tr>
+  {% empty %}<tr><td colspan="8" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

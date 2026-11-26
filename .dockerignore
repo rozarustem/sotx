@@ -1,0 +1,20 @@
+venv
+.git
+.github
+.env
+*.sqlite3
+media
+staticfiles
+infra
+__pycache__
+*.pyc
+# never ship local data or secrets inside the image
+backups
+demo_credentials.txt
+*.log
+.claude
+.ruff_cache
+docs
+# notes and docs are not needed to run the app
+*.md
+scripts

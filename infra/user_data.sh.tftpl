@@ -1,0 +1,25 @@
+#!/bin/bash
+# Runs once when an Auto Scaling instance boots: install Docker, fetch secrets, start the app.
+set -euo pipefail
+
+dnf install -y docker
+systemctl enable --now docker
+
+
+# Secrets come from SSM Parameter Store through the instance's IAM role; nothing is baked into the image.
+DB_PASSWORD=$(aws ssm get-parameter --region ${region} --name ${ssm_prefix}/db_password --with-decryption --query Parameter.Value --output text)
+SECRET_KEY=$(aws ssm get-parameter --region ${region} --name ${ssm_prefix}/secret_key --with-decryption --query Parameter.Value --output text)
+
+# Retry login + pull: tolerates a short ECR hiccup or an image that CI pushed moments ago.
+for attempt in $(seq 1 10); do
+  aws ecr get-login-password --region ${region} | docker login --username AWS --password-stdin ${registry}     && docker pull ${image} && break
+  echo "image pull failed (attempt $attempt/10), retrying in 15s"
+  sleep 15
+done
+docker run -d --name pos --restart unless-stopped -p 8000:8000 \
+  --log-driver=awslogs --log-opt awslogs-region=${region} --log-opt awslogs-group=${log_group} \
+  -e DEBUG=0 -e SECRET_KEY="$SECRET_KEY" -e ALLOWED_HOSTS='*' \
+  -e CSRF_TRUSTED_ORIGINS=${origin} -e COOKIE_SECURE=${secure} \
+  -e DB_HOST=${db_host} -e DB_NAME=possystem -e DB_USER=possystem -e DB_PASSWORD="$DB_PASSWORD" -e DB_SSLMODE=require \
+  -e USE_S3=1 -e AWS_STORAGE_BUCKET_NAME=${bucket} -e AWS_S3_REGION_NAME=${region} \
+  ${image}

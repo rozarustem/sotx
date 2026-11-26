@@ -1,0 +1,7 @@
+{% load pos_tags %}{% with n=request.resolver_match.url_name %}<div class="tabs">
+  <a href="{% url 'settings' %}?tab=organization" class="{% if n == 'settings' and request.GET.tab != 'subscription' %}on{% endif %}">{% t 'organization' %}</a>
+  <a href="{% url 'branch_list' %}" class="{% if 'branch_' in n %}on{% endif %}">{% t 'branches' %}</a>
+  <a href="{% url 'account_list' %}" class="{% if 'account_' in n %}on{% endif %}">{% t 'accounts' %}</a>
+  <a href="{% url 'return_reason_list' %}" class="{% if 'return_reason' in n %}on{% endif %}">{% t 'return_reasons' %}</a>
+  <a href="{% url 'settings' %}?tab=subscription" class="{% if request.GET.tab == 'subscription' %}on{% endif %}">{% t 'subscription' %}</a>
+</div>{% endwith %}

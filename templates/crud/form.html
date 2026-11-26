@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t crud.title %}{% endblock %}
+{% block content %}
+{% if crud.tabs %}{% include crud.tabs %}{% endif %}
+<form method="post" enctype="multipart/form-data" class="card form-card">
+  {% csrf_token %}
+  <h2>{% if obj %}{{ obj }}{% else %}{% t crud.new_label %}{% endif %}</h2>
+  {% if crud.hint and not obj %}<p class="muted">{% t crud.hint %}</p>{% endif %}
+  {% include '_fields.html' %}
+  <div class="form-actions">
+    <button class="btn primary">{% t 'save' %}</button>
+    <a class="btn" href="{% url crud.url_name|add:'_list' %}">{% t 'cancel' %}</a>
+  </div>
+</form>
+{% endblock %}

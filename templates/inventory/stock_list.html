@@ -1,0 +1,33 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'warehouse' %}{% endblock %}
+{% block content %}
+{% include 'inventory/_wh_tabs.html' %}
+<form method="get" class="filters">
+  <select name="warehouse" onchange="this.form.submit()">
+    <option value="">{{ current_branch.name }}: {% t 'all' %}</option>
+    {% for w in warehouses %}<option value="{{ w.pk }}" {% if selected.pk == w.pk %}selected{% endif %}>{{ w }}</option>{% endfor %}
+  </select>
+  {% include 'inventory/_stock_filters.html' %}
+</form>
+<div class="bar" style="margin-bottom:8px"><span></span><a class="btn" href="{% url 'stock_export' %}?{{ request.GET.urlencode }}">📤 {% t 'excel_export' %}</a></div>
+<p class="muted" data-live="stock-total">{% t 'cost' %} × {% t 'stock' %}: <b>{{ totals.value|money }} {% t 'sum_short' %}</b></p>
+<div class="table-wrap" data-live="stocks">
+<table>
+  <thead><tr><th>{% t 'name' %}</th><th>{% t 'barcode' %}</th><th>{% t 'category' %}</th><th class="num">{% t 'stock' %}</th>
+    <th class="num">{% t 'min_stock' %}</th><th>{% t 'stock_status' %}</th><th>{% t 'nearest_expiry' %}</th><th class="num">{% t 'cost' %}</th><th class="num">{% t 'amount' %}</th></tr></thead>
+  <tbody>
+  {% for p in products %}
+    <tr class="{% if p.stock <= p.min_stock %}low{% endif %}">
+      <td><a href="{% url 'product_movements' p.pk %}"><b>{{ p.name }}</b></a></td><td>{{ p.barcode }}</td><td>{{ p.category|default:"" }}</td>
+      <td class="num"><b class="{% if p.stock <= p.min_stock %}red{% else %}green{% endif %}">{{ p.stock|qty }}</b> {% unit p.unit %}</td>
+      <td class="num muted">{{ p.min_stock|qty }}</td>
+      <td>{% include 'inventory/_status.html' %}</td>
+      <td>{% if p.nearest_expiry %}<span class="badge {{ p.nearest_expiry|expiry_class }}">{{ p.nearest_expiry|date:"d.m.Y" }}</span>{% endif %}</td>
+      <td class="num">{{ p.cost|money }}</td>
+      <td class="num">{% widthratio p.stock 1 p.cost as value %}{{ value|money }}</td>
+    </tr>
+  {% empty %}<tr><td colspan="9" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+# Files that run on Linux (EC2, Docker) must keep LF line endings even when checked out on Windows:
+# a CRLF in the EC2 user-data script would stop the instance from starting.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.xlsx binary

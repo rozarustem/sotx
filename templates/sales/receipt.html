@@ -1,0 +1,53 @@
+{% load pos_tags %}<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <title>{% t 'receipt' %} #{{ sale.number }}</title>
+  <style>
+    /* Sized for 58mm / 80mm thermal printers (?w=58 or ?w=80). */
+    @page { margin: 0; size: {{ width }}mm auto; }
+    body { font: 12px/1.35 monospace; width: {{ width }}mm; margin: 0 auto; padding: 4mm; color: #000; background:#fff; }
+    h1 { font-size: 15px; text-align: center; margin: 0 0 2px; }
+    .c { text-align: center; } hr { border: 0; border-top: 1px dashed #000; }
+    table { width: 100%; border-collapse: collapse; } td { padding: 1px 0; vertical-align: top; }
+    .r { text-align: right; white-space: nowrap; } .b { font-weight: bold; font-size: 14px; }
+    @media screen { body { box-shadow: 0 0 6px #aaa; margin-top: 8px; } .noprint button { margin: 6px 3px; } }
+    @media print { .noprint { display: none; } }
+  </style>
+</head>
+<body>
+  <h1>{{ org.name }}</h1>
+  <div class="c">{{ sale.branch.name }}<br>{{ sale.branch.address|default:org.address }}<br>{{ sale.branch.phone|default:org.phone }}{% if org.inn %}<br>INN {{ org.inn }}{% endif %}</div>
+  <hr>
+  <div>{% t 'sale_no' %}{{ sale.number }} · {{ sale.created_at|date:"d.m.Y H:i" }}</div>
+  <div>{% t 'cashier' %}: {{ sale.cashier.display_name|default:"-" }}</div>
+  {% if sale.customer %}<div>{% t 'customer' %}: {{ sale.customer.name }}</div>{% endif %}
+  <hr>
+  <table>
+    {% for i in sale.items.all %}
+    <tr><td colspan="2">{{ i.name }}</td></tr>
+    <tr><td>{{ i.quantity|qty }} × {{ i.price|money }}</td><td class="r">{{ i.line_total|money }}</td></tr>
+    {% endfor %}
+  </table>
+  <hr>
+  <table>
+    <tr><td>{% t 'total' %}</td><td class="r">{{ sale.subtotal|money }}</td></tr>
+    {% if sale.discount %}<tr><td>{% t 'discount' %}</td><td class="r">-{{ sale.discount|money }}</td></tr>{% endif %}
+    <tr class="b"><td>{% t 'to_pay' %}</td><td class="r">{{ sale.total|money }} {% t 'sum_short' %}</td></tr>
+    <tr><td></td><td class="r">≈ {{ sale.total|usd:org.usd_rate }} $</td></tr>
+    {% if sale.cash_received %}<tr><td>{% t 'cash' %}</td><td class="r">{{ sale.cash_received|money }}</td></tr>{% endif %}
+    {% if sale.change %}<tr><td>{% t 'change' %}</td><td class="r">{{ sale.change|money }}</td></tr>{% endif %}
+    {% if sale.paid_card %}<tr><td>{% t 'card' %}</td><td class="r">{{ sale.paid_card|money }}</td></tr>{% endif %}
+    {% if sale.paid_transfer %}<tr><td>{% t 'transfer' %}</td><td class="r">{{ sale.paid_transfer|money }}</td></tr>{% endif %}
+    {% if sale.debt_amount %}<tr><td>{% t 'debt' %}</td><td class="r">{{ sale.debt_amount|money }}</td></tr>{% endif %}
+    {% if sale.customer and sale.customer.debt %}<tr><td>{% t 'customer_debt' %}</td><td class="r">{{ sale.customer.debt|money }}</td></tr>{% endif %}
+  </table>
+  <hr>
+  <div class="c">{{ org.receipt_footer }}</div>
+  <div class="noprint c">
+    <button onclick="window.print()">{% t 'print' %}</button>
+    <a href="?w=58">58mm</a> · <a href="?w=80">80mm</a>
+  </div>
+  {% if request.GET.print %}<script>window.addEventListener("load", () => window.print());</script>{% endif %}
+</body>
+</html>

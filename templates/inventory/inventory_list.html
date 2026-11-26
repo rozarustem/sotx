@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'inventory' %}{% endblock %}
+{% block content %}
+{% include 'inventory/_wh_tabs.html' %}
+<form method="post" class="card form-card">
+  {% csrf_token %}
+  <h3>{% t 'new_inventory' %}</h3>
+  {% include '_fields.html' %}
+  <div class="form-actions"><button class="btn primary">{% t 'new_inventory' %}</button></div>
+</form>
+<div class="table-wrap" style="margin-top:16px"><table>
+  <thead><tr><th>№</th><th>{% t 'date' %}</th><th>{% t 'warehouse' %}</th><th>{% t 'note' %}</th><th>{% t 'status' %}</th><th>{% t 'user' %}</th><th></th></tr></thead>
+  {% for c in counts %}
+  <tr><td>{{ c.pk }}</td><td>{{ c.created_at|date:"d.m.Y H:i" }}</td><td>{{ c.warehouse }}</td><td>{{ c.note }}</td>
+    <td>{% if c.status == 'done' %}<span class="badge ok">{% t 'done' %}</span>{% else %}<span class="badge warn">{% t 'draft' %}</span>{% endif %}</td>
+    <td>{{ c.user.display_name|default:"" }}</td><td class="actions"><a href="{% url 'inventory_detail' c.pk %}">{% t 'open' %}</a></td></tr>
+  {% empty %}<tr><td colspan="7" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

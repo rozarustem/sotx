@@ -1,0 +1,1 @@
+{% load pos_tags %}{% if p.stock <= 0 %}<span class="badge"><span class="dot out"></span>{% t 'status_out' %}</span>{% elif p.stock <= p.min_stock %}<span class="badge bad"><span class="dot low"></span>{% t 'status_low' %}</span>{% else %}<span class="badge ok"><span class="dot ok"></span>{% t 'status_ok' %}</span>{% endif %}

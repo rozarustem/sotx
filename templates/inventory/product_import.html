@@ -1,0 +1,40 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'excel_import' %}{% endblock %}
+{% block content %}
+{% include 'inventory/_product_tabs.html' %}
+<div class="grid-2">
+  <form method="post" enctype="multipart/form-data" class="card">
+    {% csrf_token %}
+    <h2>📥 {% t 'excel_import' %}</h2>
+    <div class="field"><label>{% t 'excel_file' %}</label>
+      <input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></div>
+    <div class="form-actions">
+      <button class="btn primary">{% t 'excel_import' %}</button>
+      <a class="btn" href="{% url 'product_template' %}">⬇ {% t 'excel_template' %}</a>
+      <a class="btn" href="{% url 'product_list' %}">{% t 'back' %}</a>
+    </div>
+    {% if result and result.errors %}
+    <div class="excel-errors">
+      <h3 class="red">{% t 'excel_not_saved' %}</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>{% t 'excel_row' %}</th><th>{% t 'excel_problem' %}</th></tr></thead>
+        {% for row, problem in result.errors %}<tr><td>{{ row }}</td><td>{{ problem }}</td></tr>{% endfor %}
+      </table></div>
+    </div>
+    {% elif result %}
+    <p class="green"><b>✓ {% t 'excel_imported' %}:</b> {% t 'excel_created' %} {{ result.created }}, {% t 'excel_updated' %} {{ result.updated }}</p>
+    {% endif %}
+  </form>
+  <div class="card">
+    <h3>{% t 'excel_rules' %}</h3>
+    <ul class="rules">
+      <li>{% t 'excel_rule_columns' %}: <b>Nomi</b>*, <b>Sotuv narxi</b>*, Shtrix-kod, Artikul, Kategoriya, O'lchov birligi, Tannarx, Qizil chegarasi.</li>
+      <li>{% t 'excel_rule_match' %}</li>
+      <li>{% t 'excel_rule_new' %}</li>
+      <li><b>{% t 'excel_rule_stock' %}</b></li>
+      <li>{% t 'excel_rule_all_or_nothing' %}</li>
+      <li>{% t 'excel_rule_lang' %}</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

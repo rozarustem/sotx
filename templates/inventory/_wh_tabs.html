@@ -1,0 +1,8 @@
+{% load pos_tags %}{% with n=request.resolver_match.url_name kind=request.GET.kind %}<div class="tabs">
+  <a href="{% url 'stock_list' %}" class="{% if n == 'stock_list' %}on{% endif %}">{% t 'stocks' %}</a>
+  <a href="{% url 'transfer_list' %}?kind=internal" class="{% if 'transfer' in n and kind != 'branch' and not transfer.pk or 'transfer' in n and transfer and transfer.is_internal %}on{% endif %}">{% t 'internal_transfers' %}</a>
+  <a href="{% url 'transfer_list' %}?kind=branch" class="{% if 'transfer' in n and kind == 'branch' or 'transfer' in n and transfer and not transfer.is_internal %}on{% endif %}">{% t 'branch_transfers' %}</a>
+  <a href="{% url 'inventory_list' %}" class="{% if 'inventory' in n %}on{% endif %}">{% t 'inventory' %}</a>
+  <a href="{% url 'warehouse_list' %}" class="{% if 'warehouse_' in n %}on{% endif %}">{% t 'warehouses' %}</a>
+  <a href="{% url 'reason_list' %}" class="{% if 'reason_' in n %}on{% endif %}">{% t 'reasons' %}</a>
+</div>{% endwith %}

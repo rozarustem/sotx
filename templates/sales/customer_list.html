@@ -1,0 +1,41 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'customers' %}{% endblock %}
+{% block content %}
+<div class="bar">
+  <form method="get" class="inline">
+    <input name="q" value="{{ q }}" placeholder="{% t 'name' %} / {% t 'phone' %}" class="w-md">
+    <button class="btn">{% t 'search' %}</button>
+    <a class="btn {% if request.GET.debt %}on{% endif %}" href="?debt=1">{% t 'debtors' %}</a>
+    {% if q or request.GET.debt %}<a class="btn" href="?">{% t 'reset' %}</a>{% endif %}
+  </form>
+  <span class="inline">
+    <span class="muted">{% t 'total_debt' %}: <b class="red">{{ total_debt|money }} {% t 'sum_short' %}</b></span>
+    <a class="btn" href="{% url 'customer_export' %}">📤 {% t 'excel_export' %}</a>
+    <form method="post" action="{% url 'customer_import' %}" enctype="multipart/form-data" class="inline">{% csrf_token %}
+      <input type="file" name="file" accept=".xlsx" required class="w-md"><button class="btn">📥 {% t 'excel_import' %}</button></form>
+  </span>
+</div>
+<form method="post" class="card inline" style="margin-bottom:16px">
+  {% csrf_token %}
+  <b>+ {% t 'new_customer' %}</b> {{ form.name }} {{ form.phone }} {{ form.note }}
+  <button class="btn primary">{% t 'save' %}</button>
+  {% if form.errors %}<span class="error">{{ form.errors }}</span>{% endif %}
+</form>
+<div class="table-wrap"><table>
+  <thead><tr><th>{% t 'name' %}</th><th>{% t 'phone' %}</th><th>{% t 'note' %}</th><th class="num">{% t 'balance' %}</th><th>{% t 'pay_debt' %}</th></tr></thead>
+  <tbody>
+  {% for c in customers %}
+    <tr class="{% if c.debt %}low{% endif %}">
+      <td><b>{{ c.name }}</b></td><td>{{ c.phone }}</td><td class="muted">{{ c.note }}</td>
+      <td class="num"><b class="{% if c.debt %}red{% endif %}">{{ c.debt|money }}</b></td>
+      <td>{% if c.debt %}
+        <form method="post" action="{% url 'customer_pay' c.pk %}" class="inline">{% csrf_token %}
+          <input type="number" name="amount" min="1" max="{{ c.debt|qty }}" step="any" placeholder="{% t 'amount' %}" class="w-sm" required>
+          <select name="method"><option value="cash">{% t 'cash' %}</option><option value="card">{% t 'card' %}</option><option value="transfer">{% t 'transfer' %}</option></select>
+          <button class="btn sm">{% t 'pay' %}</button>
+        </form>{% endif %}</td>
+    </tr>
+  {% empty %}<tr><td colspan="5" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

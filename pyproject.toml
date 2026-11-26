@@ -1,0 +1,12 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["venv", "migrations"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, bugbear, naming, pyupgrade, simplify
+select = ["E", "F", "I", "B", "N", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"core/i18n.py" = ["E501"]  # translation table: one entry per line is more readable
+"core/context_processors.py" = ["E501"]  # SVG icon path data

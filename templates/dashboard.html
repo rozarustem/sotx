@@ -1,0 +1,41 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'dashboard' %}{% endblock %}
+{% block content %}
+{% include '_period_kpis.html' %}
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-head"><h3>{% t 'last_7_days' %}</h3><a href="{% url 'report' %}?preset=week">{% t 'reports' %} →</a></div>
+    <div class="bars" data-live="chart">
+      {% for d in chart %}
+      <div class="bar-col" title="{{ d.total|money }}">
+        <small>{% if d.total %}{{ d.total|money }}{% endif %}</small>
+        <div class="bar-fill" style="height:{{ d.pct }}%"></div>
+        <small>{{ d.day|date:"d.m" }}</small>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>{% t 'accounts' %} · {{ current_branch.name }}</h3><a href="{% url 'finance' %}">{% t 'finance' %} →</a></div>
+    <div class="list-rows" data-live="accounts">
+      {% for a in accounts %}<div><span>{{ a.name }} <small class="muted">{% t 'cash' %} {{ a.balance_cash|money }} · {% t 'card' %} {{ a.balance_card|money }} · {% t 'transfer' %} {{ a.balance_transfer|money }}</small></span><b>{{ a.total|money }}</b></div>{% empty %}<div class="muted">{% t 'no_data' %}</div>{% endfor %}
+      <div><a href="{% url 'stock_list' %}?status=low">{% t 'low_stock_count' %}</a><b class="{% if low_count %}red{% endif %}">{{ low_count }}</b></div>
+      <div><a href="{% url 'stock_list' %}?expiry=7">{% t 'expiring_soon' %}</a><b class="{% if expiring_count %}red{% endif %}">{{ expiring_count }}</b></div>
+      <div><a href="{% url 'supplier_list' %}">{% t 'supplier_debt' %}</a><b>{{ supplier_debt|money }}</b></div>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <div class="card-head"><h3>{% t 'recent_sales' %}</h3><a href="{% url 'sale_list' %}">{% t 'sales' %} →</a></div>
+  <div class="table-wrap" data-live="recent"><table>
+    <thead><tr><th>№</th><th>{% t 'date' %}</th><th>{% t 'cashier' %}</th><th>{% t 'customer' %}</th><th>{% t 'pay_method' %}</th><th class="num">{% t 'total' %}</th></tr></thead>
+    {% for s in recent %}
+    <tr><td><a href="{% url 'receipt' s.pk %}" target="receipt">{{ s.number }}</a></td><td>{{ s.created_at|date:"d.m H:i" }}</td>
+      <td>{{ s.cashier.display_name|default:"-" }}</td><td>{{ s.customer|default:"" }}</td>
+      <td><span class="badge">{% method_label s.payment_label %}</span></td><td class="num"><b>{{ s.total|money }}</b></td></tr>
+    {% empty %}<tr><td colspan="6" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

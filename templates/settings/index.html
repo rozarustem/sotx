@@ -1,0 +1,31 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'settings' %}{% endblock %}
+{% block content %}
+{% include 'settings/_tabs.html' %}
+{% if tab == 'subscription' %}
+<div class="card form-card">
+  <h2>{% t 'subscription' %}</h2>
+  <div class="list-rows">
+    <div><span class="muted">{% t 'plan' %}</span><b>{% with 'plan_'|add:org.plan as key %}{% t key %}{% endwith %}</b></div>
+    <div><span class="muted">{% t 'paid_until' %}</span><b>{{ org.paid_until|date:"d.m.Y" }}</b></div>
+    <div><span class="muted">{% t 'status' %}</span>{% if org.is_active_subscription %}<span class="badge ok">{{ org.days_left }} {% t 'days_left' %}</span>{% else %}<span class="badge bad">{% t 'subscription_expired' %}</span>{% endif %}</div>
+  </div>
+  <p class="muted">{% t 'subscription_contact' %}</p>
+</div>
+{% else %}
+<div class="grid-2">
+  <form method="post" class="card">
+    {% csrf_token %}
+    <h2>{% t 'organization' %}</h2>
+    {% include '_fields.html' with wide="receipt_footer address" %}
+    <div class="form-actions"><button class="btn primary">{% t 'save' %}</button></div>
+  </form>
+  <div class="card">
+    <h3>{% t 'language' %}</h3>
+    <div class="inline">
+      {% for code, label in languages %}<a class="btn {% if code == lang %}on{% endif %}" href="{% url 'set_language' code %}">{{ label }}</a>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

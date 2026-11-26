@@ -1,0 +1,5 @@
+{% load pos_tags %}<div class="tabs">
+  <a href="{% url 'product_list' %}" class="{% if request.resolver_match.url_name == 'product_list' or request.resolver_match.url_name == 'product_new' or request.resolver_match.url_name == 'product_edit' %}on{% endif %}">{% t 'products' %}</a>
+  <a href="{% url 'category_list' %}" class="{% if 'category' in request.resolver_match.url_name %}on{% endif %}">{% t 'categories' %}</a>
+  <a href="{% url 'unit_list' %}" class="{% if 'unit_' in request.resolver_match.url_name %}on{% endif %}">{% t 'units' %}</a>
+</div>

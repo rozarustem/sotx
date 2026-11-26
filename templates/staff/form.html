@@ -1,0 +1,25 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'staff' %}{% endblock %}
+{% block content %}
+<form method="post" class="card form-card">
+  {% csrf_token %}
+  <h2>{% if employee %}{{ employee.display_name }}{% else %}{% t 'new_employee' %}{% endif %}</h2>
+  {% include '_fields.html' %}
+  <div class="form-actions">
+    <button class="btn primary">{% t 'save' %}</button>
+    <a class="btn" href="{% url 'staff_list' %}">{% t 'cancel' %}</a>
+  </div>
+</form>
+{{ presets|json_script:"role-presets" }}
+<script>
+  // Choosing a role pre-fills the permission checkboxes; they can still be adjusted by hand.
+  (() => {
+    const presets = JSON.parse(document.getElementById("role-presets").textContent);
+    const role = document.getElementById("id_role");
+    role.addEventListener("change", () => {
+      const allowed = presets[role.value] || [];
+      document.querySelectorAll("input[name=permissions]").forEach((box) => (box.checked = allowed.includes(box.value)));
+    });
+  })();
+</script>
+{% endblock %}

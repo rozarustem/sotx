@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'transfer_doc' %} #{{ transfer.pk }}{% endblock %}
+{% block content %}
+{% include 'inventory/_wh_tabs.html' %}
+<div class="card">
+  <div class="card-head">
+    <h2>#{{ transfer.pk }} · {% if transfer.is_internal %}{% t 'internal_transfers' %}{% else %}{% t 'branch_transfers' %}{% endif %}</h2>
+    {% if transfer.status == 'done' %}<span class="badge ok">{% t 'done' %}</span>{% else %}<span class="badge warn">{% t 'draft' %}</span>{% endif %}
+  </div>
+  <div class="list-rows">
+    <div><span class="muted">{% t 'source' %}</span><b>{{ transfer.source }}</b></div>
+    <div><span class="muted">{% t 'target' %}</span><b>{{ transfer.target }}</b></div>
+    <div><span class="muted">{% t 'reason' %}</span><span>{{ transfer.reason|default:"—" }}</span></div>
+    <div><span class="muted">{% t 'note' %}</span><span>{{ transfer.note|default:"—" }}</span></div>
+    <div><span class="muted">{% t 'date' %}</span><span>{{ transfer.created_at|date:"d.m.Y H:i" }} · {{ transfer.user.display_name|default:"" }}</span></div>
+  </div>
+</div>
+<div class="table-wrap" style="margin-top:16px"><table>
+  <thead><tr><th>{% t 'item' %}</th><th class="num">{% t 'qty' %}</th>{% if transfer.status != 'done' %}<th class="num">{% t 'stock' %} ({% t 'source' %})</th>{% endif %}</tr></thead>
+  {% for i in items %}<tr><td>{{ i.product.name }}</td><td class="num"><b>{{ i.quantity|qty }}</b> {% unit i.product.unit %}</td>
+    {% if transfer.status != 'done' %}{% with have=stock|get_item:i.product_id %}<td class="num {% if not have or have < i.quantity %}red{% endif %}">{{ have|default:0|qty }}</td>{% endwith %}{% endif %}</tr>{% endfor %}
+</table></div>
+<div class="form-actions">
+  {% if transfer.status != 'done' %}
+  <form method="post" action="{% url 'transfer_complete' transfer.pk %}">{% csrf_token %}<button class="btn primary">{% t 'complete' %}</button></form>
+  {% endif %}
+  <a class="btn" href="{% url 'transfer_list' %}?kind={% if transfer.is_internal %}internal{% else %}branch{% endif %}">{% t 'back' %}</a>
+</div>
+{% endblock %}

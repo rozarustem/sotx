@@ -1,0 +1,39 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% if product %}{% t 'edit_product' %}{% else %}{% t 'new_product' %}{% endif %}{% endblock %}
+{% block content %}
+{% include 'inventory/_product_tabs.html' %}
+<div class="grid-2">
+  <form method="post" enctype="multipart/form-data" class="card">
+    {% csrf_token %}
+    <div class="card-head"><h2>{% if product %}{{ product.name }}{% else %}{% t 'new_product' %}{% endif %}</h2>
+      <a class="btn sm" href="{% url 'unit_new' %}" target="_blank">+ {% t 'new_unit' %}</a></div>
+    {% if not product %}<p class="note-box">ℹ️ {% t 'zero_stock_hint' %}</p>{% endif %}
+    {% include '_fields.html' with wide="name image" %}
+    <div class="form-actions">
+      <button class="btn primary">{% t 'save' %}</button>
+      <a class="btn" href="{% url 'product_list' %}">{% t 'cancel' %}</a>
+    </div>
+  </form>
+  {% if product %}
+  <div>
+    <div class="card">
+      <div class="card-head"><h3>{% t 'stocks' %}</h3><a href="{% url 'product_movements' product.pk %}">{% t 'movements' %} →</a></div>
+      <div class="table-wrap"><table>
+        {% for s in stocks %}<tr><td>{{ s.warehouse.name }}<br><small class="muted">{{ s.warehouse.branch.name }}</small></td>
+          <td class="num"><b class="{% if s.quantity <= product.min_stock %}red{% else %}green{% endif %}">{{ s.quantity|qty }}</b> {% unit product.unit %}</td></tr>
+        {% empty %}<tr><td class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+      </table></div>
+    </div>
+    {% if lots %}
+    <div class="card">
+      <h3>{% t 'expiry' %}</h3>
+      <div class="table-wrap"><table>
+        {% for lot in lots %}<tr><td>{{ lot.warehouse.name }}</td><td class="num">{{ lot.quantity|qty }}</td>
+          <td>{% if lot.expiry_date %}<span class="badge {{ lot.expiry_date|expiry_class }}">{{ lot.expiry_date|date:"d.m.Y" }}</span>{% else %}—{% endif %}</td></tr>{% endfor %}
+      </table></div>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

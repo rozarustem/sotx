@@ -1,0 +1,69 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'reports' %}{% endblock %}
+{% block content %}
+<form method="get" class="card filters">
+  <div class="inline">
+    <a class="btn {% if f.preset == 'today' %}on{% endif %}" href="?preset=today&branch={{ f.branch }}&cashier={{ f.cashier }}">{% t 'today' %}</a>
+    <a class="btn {% if f.preset == 'yesterday' %}on{% endif %}" href="?preset=yesterday&branch={{ f.branch }}&cashier={{ f.cashier }}">{% t 'yesterday' %}</a>
+    <a class="btn {% if f.preset == 'week' or not f %}on{% endif %}" href="?preset=week&branch={{ f.branch }}&cashier={{ f.cashier }}">{% t 'this_week' %}</a>
+    <a class="btn {% if f.preset == 'month' %}on{% endif %}" href="?preset=month&branch={{ f.branch }}&cashier={{ f.cashier }}">{% t 'this_month' %}</a>
+  </div>
+  <label>{% t 'from' %} <input type="date" name="start" value="{{ flt.start|date:'Y-m-d' }}"></label>
+  <label>{% t 'to' %} <input type="date" name="end" value="{{ flt.end|date:'Y-m-d' }}"></label>
+  {% if user.own_reports_only %}<span class="badge info">{% t 'own_sales_only' %}</span>{% endif %}
+  {% if not user.branch_id and not user.own_reports_only %}
+  <select name="branch"><option value="">{% t 'all_branches' %}</option>
+    {% for b in branches %}<option value="{{ b.pk }}" {% if flt.branch_id == b.pk %}selected{% endif %}>{{ b.name }}</option>{% endfor %}</select>
+  {% endif %}
+  {% if not user.own_reports_only %}
+  <select name="cashier"><option value="">{% t 'employee' %}: {% t 'all' %}</option>
+    {% for e in employees %}<option value="{{ e.pk }}" {% if flt.cashier_id == e.pk %}selected{% endif %}>{{ e.display_name }}</option>{% endfor %}</select>
+  {% endif %}
+  <button class="btn primary">{% t 'show' %}</button>
+  <a class="btn" href="{% url 'report_excel' %}?{{ query }}">📤 {% t 'excel_export' %}</a>
+</form>
+
+<div class="kpis" style="margin-top:16px">
+  <div class="kpi"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10m6 10V4m6 16v-7"/></svg></span>
+    <div><small>{% t 'revenue' %}</small><b>{{ report.revenue|money }}</b><small>≈ ${{ report.revenue|usd:org.usd_rate }}</small></div></div>
+  <div class="kpi"><span class="kpi-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></span>
+    <div><small>{% t 'profit' %}</small><b>{{ report.profit|money }}</b></div></div>
+  <div class="kpi"><span class="kpi-icon violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 7h12l-1 13H7L6 7z"/></svg></span>
+    <div><small>{% t 'sales_count' %}</small><b>{{ report.sales_count }}</b><small>{% t 'avg_check' %}: {{ report.avg_check|money }}</small></div></div>
+  <div class="kpi"><span class="kpi-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3"/></svg></span>
+    <div><small>{% t 'returns' %}</small><b>{{ report.refunds|money }}</b><small>{% t 'discount' %}: {{ report.discount|money }}</small></div></div>
+</div>
+
+<div class="grid-2 even">
+  <div class="card"><h3>{% t 'by_method' %}</h3>
+    <div class="list-rows">
+      <div><span>{% t 'cash' %}</span><b>{{ report.methods.cash|money }}</b></div>
+      <div><span>{% t 'card' %}</span><b>{{ report.methods.card|money }}</b></div>
+      <div><span>{% t 'transfer' %}</span><b>{{ report.methods.transfer|money }}</b></div>
+      <div><span>{% t 'debt' %}</span><b>{{ report.methods.debt|money }}</b></div>
+    </div></div>
+  <div class="card"><h3>{% t 'by_branch' %}</h3>
+    <div class="table-wrap"><table>
+      {% for r in report.by_branch %}<tr><td>{{ r.branch__name }}</td><td class="num">{{ r.count }}</td><td class="num"><b>{{ r.amount|money }}</b></td></tr>
+      {% empty %}<tr><td class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+    </table></div></div>
+  <div class="card"><h3>{% t 'top_products' %}</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>{% t 'item' %}</th><th class="num">{% t 'qty' %}</th><th class="num">{% t 'amount' %}</th></tr></thead>
+      {% for r in report.top_products %}<tr><td>{{ r.name }}</td><td class="num">{{ r.qty|qty }}</td><td class="num">{{ r.amount|money }}</td></tr>
+      {% empty %}<tr><td colspan="3" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+    </table></div></div>
+  <div class="card"><h3>{% t 'by_cashier' %}</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>{% t 'employee' %}</th><th class="num">{% t 'sales_count' %}</th><th class="num">{% t 'amount' %}</th></tr></thead>
+      {% for r in report.by_cashier %}<tr><td>{{ r.cashier__first_name|default:r.cashier__username }} {{ r.cashier__last_name }}</td><td class="num">{{ r.count }}</td><td class="num">{{ r.amount|money }}</td></tr>
+      {% empty %}<tr><td colspan="3" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+    </table></div></div>
+</div>
+<div class="card" style="margin-top:16px"><h3>{% t 'by_day' %}</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>{% t 'date' %}</th><th class="num">{% t 'sales_count' %}</th><th class="num">{% t 'amount' %}</th></tr></thead>
+    {% for r in report.by_day %}<tr><td>{{ r.day|date:"d.m.Y, l" }}</td><td class="num">{{ r.count }}</td><td class="num"><b>{{ r.amount|money }}</b></td></tr>
+    {% empty %}<tr><td colspan="3" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+  </table></div></div>
+{% endblock %}

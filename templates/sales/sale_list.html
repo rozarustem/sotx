@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'sales' %}{% endblock %}
+{% block content %}
+<form method="get" class="filters">
+  <input name="q" value="{{ q }}" placeholder="№ / {% t 'customer' %}" class="w-md">
+  <input type="date" name="day" value="{{ day }}">
+  <button class="btn">{% t 'search' %}</button>
+  {% if q or day %}<a class="btn" href="?">{% t 'reset' %}</a>{% endif %}
+  <a class="btn" href="{% url 'pos' %}">← {% t 'pos' %}</a>
+</form>
+<div class="table-wrap" data-live="sales"><table>
+  <thead><tr><th>№</th><th>{% t 'date' %}</th><th>{% t 'branch' %}</th><th>{% t 'cashier' %}</th><th>{% t 'customer' %}</th>
+    <th>{% t 'pay_method' %}</th><th class="num">{% t 'total' %}</th><th class="num">{% t 'debt' %}</th><th></th></tr></thead>
+  {% for s in sales %}
+  <tr><td><b>{{ s.number }}</b></td><td>{{ s.created_at|date:"d.m.Y H:i" }}</td><td>{{ s.branch.name }}</td><td>{{ s.cashier.display_name|default:"-" }}</td>
+    <td>{{ s.customer|default:"" }}</td><td><span class="badge">{% method_label s.payment_label %}</span></td>
+    <td class="num"><b>{{ s.total|money }}</b></td><td class="num">{% if s.debt_amount %}{{ s.debt_amount|money }}{% endif %}</td>
+    <td class="actions"><a href="{% url 'receipt' s.pk %}" target="receipt">{% t 'receipt' %}</a>
+      {% if s.returns_count %}<span class="badge warn">{% t 'returned' %}</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="9" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block body_class %}{% endblock %}
+{% block content %}
+<div class="auth">
+  {% if user.is_authenticated %}
+  {# Already signed in: say who, and offer to continue or to switch account (no silent redirect). #}
+  <div class="card center">
+    <div class="logo"><span class="logo-mark">{{ brand|first }}</span><span class="logo-text"><b>{{ brand }}</b><small>{% t 'login' %}</small></span></div>
+    <p>{% t 'logged_in_as' %} <b>{{ user.username }}</b>{% if user.organization %} · {{ user.organization.name }}{% elif user.is_superuser %} · {% t 'platform' %}{% endif %}</p>
+    <a class="btn primary wide" href="{% if user.organization %}{% url 'dashboard' %}{% else %}{% url 'platform_list' %}{% endif %}">{% t 'continue' %}</a>
+    <form method="post" action="{% url 'logout' %}" style="margin-top:8px">{% csrf_token %}
+      <button class="btn wide">{% t 'switch_account' %}</button></form>
+  </div>
+  {% else %}
+  <form method="post" class="card">
+    {% csrf_token %}
+    <div class="logo"><span class="logo-mark">{{ brand|first }}</span><span class="logo-text"><b>{{ brand }}</b><small>{% t 'login' %}</small></span></div>
+    {% if form.errors %}<p class="error">{% t 'login_error' %}</p>{% endif %}
+    <div class="field"><label>{% t 'username' %}</label><input name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" autofocus required></div>
+    <div class="field"><label>{% t 'password' %}</label><input name="password" type="password" autocomplete="current-password" required></div>
+    <input type="hidden" name="next" value="{{ request.GET.next }}">
+    <button class="btn primary wide">{% t 'login' %}</button>
+    <p class="switch langs" style="display:flex;justify-content:center">{% for code, label in languages %}<a class="{% if code == lang %}on{% endif %}" href="{% url 'set_language' code %}">{{ code|upper }}</a>{% endfor %}</p>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

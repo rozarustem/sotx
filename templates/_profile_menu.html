@@ -1,0 +1,45 @@
+{% load pos_tags %}
+{# Profile drop-down in the top bar: who is signed in, the company, and Log out. #}
+<details class="dropdown profile-menu">
+  <summary aria-label="{% t 'profile' %}">
+    <span class="avatar">{{ user.display_name|first|upper }}</span>
+    <span class="who"><b>{{ user.display_name }}</b><small>{% if org %}{% role_label user.role %}{% else %}{% t 'platform' %}{% endif %}</small></span>
+    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+  </summary>
+  <div class="dropdown-panel profile-panel">
+    <div class="profile-head">
+      <span class="avatar lg">{{ user.display_name|first|upper }}</span>
+      <div><b>{{ user.display_name }}</b><small>{% if org %}{% role_label user.role %}{% else %}{% t 'platform' %}{% endif %}</small></div>
+    </div>
+
+    <section>
+      <h4>{% t 'my_info' %}</h4>
+      <dl>
+        <dt>{% t 'username' %}</dt><dd>{{ user.username }}</dd>
+        {% if user.phone %}<dt>{% t 'phone' %}</dt><dd>{{ user.phone }}</dd>{% endif %}
+        {% if user.email %}<dt>Email</dt><dd>{{ user.email }}</dd>{% endif %}
+        {% if current_branch %}<dt>{% t 'branch' %}</dt><dd>{{ current_branch.name }}</dd>{% endif %}
+      </dl>
+    </section>
+
+    {% if org %}
+    <section>
+      <h4>{% t 'company' %}</h4>
+      <dl>
+        <dt>{% t 'organization' %}</dt><dd>{{ org.name }}</dd>
+        {% if org.phone %}<dt>{% t 'phone' %}</dt><dd>{{ org.phone }}</dd>{% endif %}
+        {% if org.address %}<dt>{% t 'address' %}</dt><dd>{{ org.address }}</dd>{% endif %}
+        {% if org.inn %}<dt>{% t 'inn' %}</dt><dd>{{ org.inn }}</dd>{% endif %}
+        <dt>{% t 'plan' %}</dt><dd>{% with 'plan_'|add:org.plan as plan_key %}{% t plan_key %}{% endwith %}</dd>
+        {% if org.paid_until %}<dt>{% t 'paid_until' %}</dt><dd>{{ org.paid_until|date:"d.m.Y" }} <small class="muted">({{ org.days_left }} {% t 'days_left' %})</small></dd>{% endif %}
+        <dt>{% t 'branches' %}</dt><dd>{{ user_branches|length }}</dd>
+      </dl>
+      {% if user.is_owner %}<a class="btn sm wide" href="{% url 'settings' %}">{% t 'settings' %}</a>{% endif %}
+    </section>
+    {% endif %}
+
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+      <button class="btn wide logout-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg> {% t 'logout' %}</button>
+    </form>
+  </div>
+</details>

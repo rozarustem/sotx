@@ -1,0 +1,16 @@
+venv/
+.env
+*.sqlite3
+media/
+staticfiles/
+__pycache__/
+*.pyc
+# Terraform: state contains generated secrets - never commit it
+infra/.terraform/
+infra/*.tfstate*
+infra/*.tfvars
+demo_credentials.txt
+server.log
+server.err.log
+backups/
+.claude/settings.local.json

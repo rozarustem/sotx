@@ -1,0 +1,170 @@
+"""Selling, returns and customer debts. Views stay thin and call these functions."""
+from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
+
+from django.db import transaction
+from django.db.models import Max
+
+from core.errors import BusinessError
+from core.models import Branch, Organization, ReturnReason
+from finance import services as finance
+from finance.models import Transaction
+from inventory.models import Product, StockMovement
+from inventory.services import change_stock, ensure_available
+
+from .models import Customer, DebtPayment, Sale, SaleItem, SaleReturn, SaleReturnItem
+
+CENT = Decimal("0.01")
+ZERO = Decimal("0")
+PAY_METHODS = ("cash", "card", "transfer")
+
+SaleError = BusinessError  # backwards-compatible name used by views/tests
+
+
+@dataclass(frozen=True)
+class CartLine:
+    product_id: int
+    quantity: Decimal
+
+
+def _money(value) -> Decimal:
+    return Decimal(value).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+@transaction.atomic
+def create_sale(*, cashier, branch: Branch, lines: list[CartLine], discount=0, cash=0, card=0,
+                transfer=0, customer_id: int | None = None) -> Sale:
+    """Sell from the branch's default warehouse. The unpaid rest becomes the customer's debt;
+    cash above the amount due is returned as change."""
+    if not lines:
+        raise BusinessError("empty_cart")
+    discount, cash, card, transfer = (_money(v) for v in (discount, cash, card, transfer))
+    if min(discount, cash, card, transfer) < 0:
+        raise BusinessError("pay_mismatch")
+    warehouse = branch.default_warehouse
+    if warehouse is None:
+        raise BusinessError("no_warehouse")
+
+    wanted: dict[int, Decimal] = {}
+    for line in lines:
+        if line.quantity <= 0:
+            raise BusinessError("empty_cart")
+        wanted[line.product_id] = wanted.get(line.product_id, ZERO) + line.quantity
+    products = {p.pk: p for p in Product.objects.filter(pk__in=wanted, organization_id=branch.organization_id,
+                                                         is_active=True)}
+    if len(products) != len(wanted):
+        raise BusinessError("empty_cart")
+
+    subtotal = _money(sum(products[pid].price * qty for pid, qty in wanted.items()))
+    if discount > subtotal:
+        raise BusinessError("pay_mismatch")
+    total = subtotal - discount
+    if card + transfer > total:  # non-cash payments are charged exactly, they never give change
+        raise BusinessError("pay_mismatch")
+    cash_received = cash
+    cash = min(cash, total - card - transfer)
+    change = cash_received - cash
+    debt = total - cash - card - transfer
+
+    customer = None
+    if customer_id:
+        customer = Customer.objects.select_for_update().get(pk=customer_id, organization_id=branch.organization_id)
+    if debt > 0 and customer is None:
+        raise BusinessError("debt_needs_customer")
+
+    for pid in sorted(wanted):  # fixed lock order prevents deadlocks between concurrent sales
+        ensure_available(products[pid], warehouse, wanted[pid])
+
+    sale = Sale.objects.create(organization_id=branch.organization_id, number=next_number(branch.organization_id),
+                               branch=branch, warehouse=warehouse,
+                               cashier=cashier, customer=customer, subtotal=subtotal, discount=discount,
+                               total=total, paid_cash=cash, paid_card=card, paid_transfer=transfer,
+                               debt_amount=debt, cash_received=cash_received, change=change)
+    ref = f"sale #{sale.number}"
+    for pid in sorted(wanted):
+        product, qty = products[pid], wanted[pid]
+        change_stock(product=product, warehouse=warehouse, delta=-qty, kind=StockMovement.Kind.SALE,
+                     user=cashier, reference=ref)
+        SaleItem.objects.create(sale=sale, product=product, name=product.name, quantity=qty,
+                                price=product.price, cost=product.cost)
+
+    register = finance.register_for(branch, cashier)  # the till this cashier works at
+    for method, amount in (("cash", cash), ("card", card), ("transfer", transfer)):
+        finance.record(account=register, method=method, amount=amount, kind=Transaction.Kind.SALE,
+                       user=cashier, reference=ref)
+    if debt:
+        customer.debt += debt
+        customer.save(update_fields=["debt"])
+    return sale
+
+
+def next_number(organization_id: int) -> int:
+    """Next receipt number of a shop. Locking the shop row serialises numbering, so two cashiers
+    of the same shop can never get the same number (other shops are not blocked)."""
+    Organization.objects.select_for_update().only("pk").get(pk=organization_id)
+    last = Sale.objects.filter(organization_id=organization_id).aggregate(m=Max("number"))["m"]
+    return (last or 0) + 1
+
+
+@transaction.atomic
+def create_return(*, user, sale_id: int, quantities: dict[int, Decimal], reason: ReturnReason | None = None,
+                  refund_method: str = "cash", note: str = "") -> SaleReturn:
+    """Return items of a sale. The refund first cancels the sale's unpaid debt, the rest is paid back."""
+    quantities = {item_id: qty for item_id, qty in quantities.items() if qty > 0}
+    if not quantities:
+        raise BusinessError("nothing_to_return")
+    if refund_method not in PAY_METHODS:
+        refund_method = "cash"
+
+    sale = Sale.objects.select_for_update().select_related("branch", "warehouse").get(pk=sale_id)
+    items = {i.pk: i for i in SaleItem.objects.select_for_update().filter(sale=sale, pk__in=quantities)}
+    sale_return = SaleReturn.objects.create(organization_id=sale.organization_id, sale=sale, reason=reason,
+                                            user=user, refund_amount=ZERO, refund_method=refund_method, note=note)
+    refund = ZERO
+    back_to_stock = reason is None or reason.returns_to_stock
+    for item_id in sorted(quantities):
+        item, qty = items.get(item_id), quantities[item_id]
+        if item is None or qty > item.returnable_qty:
+            raise BusinessError("nothing_to_return")
+        amount = _money(item.price * qty * sale.paid_ratio)
+        refund += amount
+        item.returned_qty += qty
+        item.save(update_fields=["returned_qty"])
+        SaleReturnItem.objects.create(sale_return=sale_return, sale_item=item, quantity=qty, amount=amount)
+        if back_to_stock and item.product_id:
+            change_stock(product=item.product, warehouse=sale.warehouse, delta=qty, kind=StockMovement.Kind.RETURN,
+                         user=user, reference=f"return #{sale_return.pk}")
+
+    debt_offset = ZERO
+    if sale.customer_id and sale.debt_amount > 0:
+        already = sum((r.debt_offset for r in sale.returns.exclude(pk=sale_return.pk)), ZERO)
+        customer = Customer.objects.select_for_update().get(pk=sale.customer_id)
+        debt_offset = max(ZERO, min(refund, sale.debt_amount - already, customer.debt))
+        customer.debt -= debt_offset
+        customer.save(update_fields=["debt"])
+
+    sale_return.refund_amount, sale_return.debt_offset = refund, debt_offset
+    sale_return.save(update_fields=["refund_amount", "debt_offset"])
+    cash_back = refund - debt_offset
+    if cash_back:
+        finance.record(account=finance.register_for(sale.branch, user), method=refund_method, amount=-cash_back,
+                       kind=Transaction.Kind.REFUND, user=user, reference=f"return #{sale_return.pk}")
+    return sale_return
+
+
+@transaction.atomic
+def pay_debt(*, user, customer_id: int, branch: Branch, amount, method: str) -> DebtPayment:
+    amount = _money(amount)
+    if method not in PAY_METHODS:
+        method = "cash"
+    customer = Customer.objects.select_for_update().get(pk=customer_id, organization_id=branch.organization_id)
+    if amount <= 0 or amount > customer.debt:
+        raise BusinessError("pay_mismatch")
+    customer.debt -= amount
+    customer.save(update_fields=["debt"])
+    payment = DebtPayment.objects.create(organization_id=customer.organization_id, customer=customer,
+                                         branch=branch, amount=amount, method=method, user=user)
+    finance.record(account=finance.register_for(branch, user), method=method, amount=amount,
+                   kind=Transaction.Kind.DEBT_PAYMENT, user=user, reference=f"customer #{customer.pk}",
+                   note=customer.name)
+    return payment

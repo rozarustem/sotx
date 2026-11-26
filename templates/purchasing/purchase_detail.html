@@ -1,0 +1,48 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'purchase' %} #{{ purchase.pk }}{% endblock %}
+{% block content %}
+{% include 'purchasing/_tabs.html' %}
+<div class="grid-2">
+  <div class="card">
+    <div class="card-head"><h2>{% t 'purchase' %} #{{ purchase.pk }}</h2>
+      {% if purchase.status == 'received' %}<span class="badge ok">{% t 'received' %}</span>{% else %}<span class="badge warn">{% t 'draft' %}</span>{% endif %}</div>
+    <div class="list-rows">
+      <div><span class="muted">{% t 'supplier' %}</span><b>{{ purchase.supplier|default:"" }}{% if not purchase.supplier %}{% t 'self_purchase' %}{% endif %}</b></div>
+      <div><span class="muted">{% t 'warehouse' %}</span><span>{{ purchase.warehouse }}</span></div>
+      <div><span class="muted">{% t 'date' %}</span><span>{{ purchase.date|date:"d.m.Y" }}</span></div>
+      <div><span class="muted">{% t 'invoice_no' %}</span><span>{{ purchase.invoice_no|default:"—" }}</span></div>
+      <div><span class="muted">{% t 'note' %}</span><span>{{ purchase.note|default:"—" }}</span></div>
+      <div><span class="muted">{% t 'total' %}</span><b>{{ purchase.total|money }} {% t 'sum_short' %}</b></div>
+      {% if purchase.status == 'received' %}
+      <div><span class="muted">{% t 'paid' %}</span><span>{{ purchase.paid|money }}</span></div>
+      <div><span class="muted">{% t 'debt_left' %}</span><b class="{% if purchase.debt %}red{% endif %}">{{ purchase.debt|money }}</b></div>
+      {% endif %}
+    </div>
+  </div>
+  {% if purchase.status == 'draft' %}
+  <form method="post" action="{% url 'purchase_receive' purchase.pk %}" class="card">
+    {% csrf_token %}
+    <h3>{% t 'receive' %}</h3>
+    <div class="field"><label>{% t 'paid' %}</label><input name="paid" type="number" step="any" min="0" max="{{ purchase.total|qty }}" value="0"></div>
+    <div class="field" style="margin-top:10px"><label>{% t 'pay_from' %}</label>
+      <select name="account">{% for a in accounts %}<option value="{{ a.pk }}">{{ a.name }} ({% t 'cash' %} {{ a.balance_cash|money }} · {% t 'card' %} {{ a.balance_card|money }} · {% t 'transfer' %} {{ a.balance_transfer|money }})</option>{% endfor %}</select></div>
+    <div class="field" style="margin-top:10px"><label>{% t 'pay_method' %}</label><select name="method"><option value="cash">{% t 'cash' %}</option><option value="card">{% t 'card' %}</option><option value="transfer">{% t 'transfer' %}</option></select></div>
+    <p class="muted">{% t 'debt_left' %} → {% t 'supplier' %}</p>
+    <div class="form-actions"><button class="btn primary">{% t 'receive' %}</button></div>
+  </form>
+  {% endif %}
+</div>
+<div class="table-wrap" style="margin-top:16px"><table>
+  <thead><tr><th>{% t 'item' %}</th><th class="num">{% t 'qty' %}</th><th class="num">{% t 'cost' %}</th><th class="num">{% t 'sell_price' %}</th><th>{% t 'expiry' %}</th><th class="num">{% t 'amount' %}</th></tr></thead>
+  {% for i in items %}<tr><td>{{ i.product.name }}</td><td class="num">{{ i.quantity|qty }} {% unit i.product.unit %}</td><td class="num">{{ i.cost|money }}</td>
+    <td class="num">{% if i.sell_price %}{{ i.sell_price|money }}{% endif %}</td>
+    <td>{% if i.expiry_date %}<span class="badge {{ i.expiry_date|expiry_class }}">{{ i.expiry_date|date:"d.m.Y" }}</span>{% endif %}</td>
+    <td class="num"><b>{{ i.line_total|money }}</b></td></tr>{% endfor %}
+</table></div>
+<div class="form-actions">
+  <a class="btn" href="{% url 'purchase_list' %}">{% t 'back' %}</a>
+  {% if purchase.status == 'draft' %}
+  <form method="post" action="{% url 'purchase_delete' purchase.pk %}" onsubmit="return confirm('{% t 'confirm_delete' %}')">{% csrf_token %}<button class="btn danger">{% t 'delete' %}</button></form>
+  {% endif %}
+</div>
+{% endblock %}

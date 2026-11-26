@@ -1,0 +1,48 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block title %}{% t 'platform_defaults' %} · {% t 'platform' %}{% endblock %}
+{% block topbar %}{% include 'platform/_header.html' %}{% endblock %}
+{% block content %}
+<div class="bar">
+  <a class="btn" href="{% url 'platform_list' %}">← {% t 'shops' %}</a>
+  <form method="post" action="{% url 'platform_defaults_apply' %}" onsubmit="return confirm('{% t 'defaults_apply_confirm' %}')">{% csrf_token %}
+    <button class="btn primary">⇪ {% t 'defaults_apply' %} ({{ shops_count }})</button></form>
+</div>
+<p class="note-box">ℹ️ {% t 'defaults_hint' %}</p>
+
+<div class="grid-2">
+  <form method="post" class="card">
+    {% csrf_token %}
+    <h2>{% t 'platform_values' %}</h2>
+    {% include '_fields.html' with wide="receipt_footer" %}
+    <div class="form-actions"><button class="btn primary">{% t 'save' %}</button></div>
+  </form>
+
+  <div>
+  {% for kind, label, items in sections %}
+    <div class="card">
+      <div class="card-head"><h3>{% t label %}</h3><span class="badge">{{ items|length }}</span></div>
+      <div class="default-list">
+        {% for item in items %}
+        <div class="default-row">
+          <form method="post" action="{% url 'platform_default_save' %}" class="inline">{% csrf_token %}
+            <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="pk" value="{{ item.pk }}">
+            <input name="name" value="{{ item.name }}" required maxlength="120">
+            {% if kind == 'return_reason' %}<label class="inline small"><input type="checkbox" name="returns_to_stock" {% if item.returns_to_stock %}checked{% endif %}> {% t 'returns_to_stock' %}</label>{% endif %}
+            <button class="btn sm">{% t 'save' %}</button>
+          </form>
+          <form method="post" action="{% url 'platform_default_delete' item.pk %}" onsubmit="return confirm('{% t 'confirm_delete' %}')">{% csrf_token %}
+            <button class="link danger" title="{% t 'delete' %}">✕</button></form>
+        </div>
+        {% empty %}<p class="muted">{% t 'no_data' %}</p>{% endfor %}
+      </div>
+      <form method="post" action="{% url 'platform_default_save' %}" class="inline add-default">{% csrf_token %}
+        <input type="hidden" name="kind" value="{{ kind }}">
+        <input name="name" placeholder="+ {% t 'add' %}" required maxlength="120">
+        {% if kind == 'return_reason' %}<label class="inline small"><input type="checkbox" name="returns_to_stock" checked> {% t 'returns_to_stock' %}</label>{% endif %}
+        <button class="btn primary sm">{% t 'add' %}</button>
+      </form>
+    </div>
+  {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% load pos_tags %}
+<input name="q" value="{{ f.q }}" placeholder="{% t 'search_hint' %}" class="w-md">
+<select name="category"><option value="">{% t 'category' %}: {% t 'all' %}</option>
+  {% for c in categories %}<option value="{{ c.pk }}" {% if f.category == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+<select name="status"><option value="">{% t 'stock_status' %}: {% t 'all' %}</option>
+  <option value="ok" {% if f.status == 'ok' %}selected{% endif %}>🟢 {% t 'status_ok' %}</option>
+  <option value="low" {% if f.status == 'low' %}selected{% endif %}>🔴 {% t 'status_low' %}</option>
+  <option value="out" {% if f.status == 'out' %}selected{% endif %}>⚪ {% t 'status_out' %}</option></select>
+<select name="expiry"><option value="">{% t 'expiry' %}: {% t 'all' %}</option>
+  <option value="expired" {% if f.expiry == 'expired' %}selected{% endif %}>{% t 'expired' %}</option>
+  <option value="7" {% if f.expiry == '7' %}selected{% endif %}>{% t 'expires_7' %}</option>
+  <option value="30" {% if f.expiry == '30' %}selected{% endif %}>{% t 'expires_30' %}</option></select>
+<label>{% t 'added_date' %} <input type="date" name="added_from" value="{{ f.added_from }}"> — <input type="date" name="added_to" value="{{ f.added_to }}"></label>
+<button class="btn primary">{% t 'filter' %}</button>
+{% if f %}<a class="btn" href="?">{% t 'reset' %}</a>{% endif %}

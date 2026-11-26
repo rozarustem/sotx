@@ -1,0 +1,99 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block title %}{% if shop %}{{ shop.name }}{% else %}{% t 'new_shop' %}{% endif %} · {% t 'platform' %}{% endblock %}
+{% block topbar %}{% include 'platform/_header.html' %}{% endblock %}
+{% block content %}
+{% if shop %}
+<div class="bar">
+  <a class="btn" href="{% url 'platform_list' %}">← {% t 'shops' %}</a>
+  <span>{% if shop.is_active %}<span class="badge ok">{% t 'active' %}</span>{% else %}<span class="badge bad">{% t 'blocked' %}</span>{% endif %}</span>
+</div>
+
+{% if new_credentials %}
+<div class="card credentials">
+  <h3 class="green">🔑 {% t 'password_changed' %}</h3>
+  <div class="list-rows">
+    <div><span class="muted">URL</span><b>{{ request.scheme }}://{{ request.get_host }}{% url 'login' %}</b></div>
+    <div><span class="muted">{% t 'username' %}</span><b class="mono">{{ new_credentials.username }}</b></div>
+    <div><span class="muted">{% t 'password' %}</span><b class="mono big-pass" id="newPass">{{ new_credentials.password }}</b></div>
+  </div>
+  <div class="form-actions">
+    <button class="btn primary" type="button" onclick="navigator.clipboard.writeText('{% t 'username' %}: {{ new_credentials.username|escapejs }}\n{% t 'password' %}: {{ new_credentials.password|escapejs }}'); this.textContent='✓'">{% t 'copy' %}</button>
+  </div>
+  <p class="muted">⚠ {% t 'shown_once' %}</p>
+</div>
+{% endif %}
+
+<div class="kpis">
+  <div class="kpi"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-5 9 5v11H3V9z"/></svg></span>
+    <div><small>{% t 'branches' %} / {% t 'warehouses' %}</small><b>{{ stats.branches }} / {{ stats.warehouses }}</b></div></div>
+  <div class="kpi"><span class="kpi-icon violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z"/></svg></span>
+    <div><small>{% t 'staff' %}</small><b>{{ users|length }}</b><small>{% t 'customers' %}: {{ stats.customers }}</small></div></div>
+  <div class="kpi"><span class="kpi-icon orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7l8-4 8 4-8 4-8-4zm0 0v10l8 4 8-4V7"/></svg></span>
+    <div><small>{% t 'products' %}</small><b>{{ stats.products }}</b></div></div>
+  <div class="kpi"><span class="kpi-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10m6 10V4m6 16v-7"/></svg></span>
+    <div><small>{% t 'sales_30_days' %}</small><b>{{ stats.sales_30|money }}</b><small>{% t 'orders' %}: {{ stats.sales_30_count }} · {% t 'last_sale' %}: {% if stats.last_sale %}{{ stats.last_sale|date:"d.m.Y" }}{% else %}—{% endif %}</small></div></div>
+</div>
+{% endif %}
+
+<div class="grid-2">
+  <div>
+    {% if shop %}
+    <div class="card">
+      <h2>{{ shop.name }}</h2>
+      <div class="list-rows">
+        <div><span class="muted">{% t 'role_owner' %}</span><b>{{ owner.display_name|default:"—" }}</b></div>
+        <div><span class="muted">{% t 'username' %}</span><b class="mono">{{ owner.username|default:"—" }}</b></div>
+        <div><span class="muted">{% t 'phone' %}</span><span>{{ shop.phone|default:owner.phone|default:"—" }}</span></div>
+        <div><span class="muted">{% t 'plan' %}</span><span class="badge info">{% with 'plan_'|add:shop.plan as key %}{% t key %}{% endwith %}</span></div>
+        <div><span class="muted">{% t 'paid_until' %}</span><span><b>{{ shop.paid_until|date:"d.m.Y" }}</b> ({% if shop.is_active_subscription %}{{ shop.days_left }} {% t 'days_left' %}{% else %}<span class="red">{% t 'expired_short' %}</span>{% endif %})</span></div>
+        <div><span class="muted">{% t 'created' %}</span><span>{{ shop.created_at|date:"d.m.Y" }}</span></div>
+        <div><span class="muted">{% t 'last_login' %}</span><span>{% if owner.last_login %}{{ owner.last_login|date:"d.m.Y H:i" }}{% else %}{% t 'never' %}{% endif %}</span></div>
+        {% if shop.note %}<div><span class="muted">{% t 'note' %}</span><span>{{ shop.note }}</span></div>{% endif %}
+      </div>
+      <div class="form-actions">
+        <form method="post" action="{% url 'platform_extend' shop.pk 30 %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn">{% t 'days_30' %}</button></form>
+        <form method="post" action="{% url 'platform_extend' shop.pk 365 %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn">{% t 'days_365' %}</button></form>
+        <form method="post" action="{% url 'platform_toggle' shop.pk %}">{% csrf_token %}
+          {% if shop.is_active %}<button class="btn danger">{% t 'block' %}</button>{% else %}<button class="btn success">{% t 'unblock' %}</button>{% endif %}</form>
+      </div>
+    </div>
+    {% endif %}
+
+    <form method="post" class="card" autocomplete="off">
+      {% csrf_token %}
+      <h3>{% if shop %}{% t 'edit' %}{% else %}{% t 'new_shop' %}{% endif %}</h3>
+      {% include '_fields.html' with wide="note" %}
+      <div class="form-actions">
+        <button class="btn primary">{% t 'save' %}</button>
+        <a class="btn" href="{% url 'platform_list' %}">{% t 'cancel' %}</a>
+      </div>
+    </form>
+  </div>
+
+  {% if shop %}
+  <div>
+    <div class="card">
+      <h3>{% t 'staff' %} ({{ users|length }})</h3>
+      <p class="muted">{% t 'password_hidden_hint' %}</p>
+      <div class="table-wrap"><table>
+        {% for u in users %}
+        <tr class="{% if not u.is_active %}muted{% endif %}">
+          <td><b>{{ u.display_name }}</b><br><small class="mono">{{ u.username }}</small>
+            <br><small class="muted">{% role_label u.role %} · {% if u.branch %}{{ u.branch.name }}{% else %}{% t 'all_branches' %}{% endif %}{% if not u.is_active %} · {% t 'inactive' %}{% endif %}</small>
+            <br><small class="muted">{% t 'last_login' %}: {% if u.last_login %}{{ u.last_login|date:"d.m.Y H:i" }}{% else %}{% t 'never' %}{% endif %}</small></td>
+          <td class="actions">
+            <form method="post" action="{% url 'platform_password' shop.pk u.pk %}" onsubmit="return confirm('{% t 'confirm_new_password' %} {{ u.username|escapejs }}?')">{% csrf_token %}
+              <button class="btn sm">🔑 {% t 'new_password_generate' %}</button></form>
+          </td>
+        </tr>
+        {% endfor %}
+      </table></div>
+    </div>
+    <div class="card">
+      <h3>{% t 'branches' %}</h3>
+      <div class="list-rows">{% for b in branches %}<div><span>{{ b.name }}</span><span class="muted">{{ b.address }}</span></div>{% endfor %}</div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

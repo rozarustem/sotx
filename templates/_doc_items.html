@@ -1,0 +1,23 @@
+{% load static pos_tags %}
+{# Row editor for documents. `cols` = which extra columns to show: "cost" for purchases. #}
+<div class="table-wrap" style="margin-top:16px">
+<table class="doc-items" id="docItems" data-cols="{{ cols }}" data-api="{% url 'api_lookup' %}">
+  <thead><tr><th style="width:36%">{% t 'item' %}</th><th class="num">{% t 'qty' %}</th>
+    {% if cols == 'cost' %}<th class="num">{% t 'cost' %}</th><th class="num">{% t 'sell_price' %}</th><th>{% t 'expiry' %}</th><th class="num">{% t 'amount' %}</th>{% endif %}
+    <th></th></tr></thead>
+  <tbody></tbody>
+  <tfoot><tr><td colspan="7"><button type="button" class="btn sm" id="addRow">+ {% t 'add_row' %}</button>
+    {% if cols == 'cost' %}<span class="right" style="float:right">{% t 'total' %}: <b id="docTotal">0</b></span>{% endif %}</td></tr></tfoot>
+</table>
+</div>
+<template id="rowTpl">
+  <tr>
+    <td class="product-pick"><input class="pick-input" placeholder="{% t 'search_hint' %}" autocomplete="off"><input type="hidden" name="product"><div class="pick-list" hidden></div></td>
+    <td><input name="qty" type="number" step="any" min="0" class="w-xs num"></td>
+    {% if cols == 'cost' %}<td><input name="cost" type="number" step="any" min="0" class="w-sm num"></td>
+    <td><input name="sell_price" type="number" step="any" min="0" class="w-sm num"></td>
+    <td><input name="expiry" type="date"></td><td class="num line-total">0</td>{% endif %}
+    <td><button type="button" class="rm" title="{% t 'remove' %}">✕</button></td>
+  </tr>
+</template>
+<script src="{% static 'js/doc.js' %}?v=3"></script>

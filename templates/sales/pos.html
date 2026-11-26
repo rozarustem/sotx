@@ -1,0 +1,119 @@
+{% extends 'base.html' %}{% load static pos_tags %}
+{% block page_title %}{% t 'pos' %}{% endblock %}
+{% block content %}
+<div class="pos">
+  <section class="pos-catalog">
+    <div class="cat-tabs" id="cats">
+      <button class="on" data-cat="">{% t 'all_items' %}</button>
+      {% for c in categories %}<button data-cat="{{ c.pk }}">{{ c.name }}</button>{% endfor %}
+    </div>
+    <div class="searchbox">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="search" autofocus autocomplete="off" placeholder="{% t 'search_hint' %}">
+    </div>
+    <small class="hint">F2 {% t 'search' %} · F8 {% t 'cash' %} · F9 {% t 'card' %} · F10 {% t 'transfer' %} · F11 {% t 'debt' %} · F4 {% t 'return' %} · Esc {% t 'clear' %} · <a href="{% url 'sale_list' %}">{% t 'sales' %} →</a></small>
+    <p id="notfound" class="error" hidden>{% t 'not_found' %}</p>
+    <div id="results" class="grid"></div>
+  </section>
+
+  <aside class="cart card">
+    <div class="card-head"><h3>{% t 'cart' %} <span id="count" class="badge info">0</span></h3>
+      <span class="inline">{% if user.is_owner or 'returns' in user.permissions %}<button id="openReturn" class="btn sm" type="button">↩ {% t 'return' %} <small>F4</small></button>{% endif %}
+      <button id="clear" class="link danger">{% t 'clear' %}</button></span></div>
+    <div class="cart-lines" id="cart"></div>
+    <p id="empty" class="empty-cart">🛒<br>{% t 'empty_cart' %}</p>
+
+    <div class="sum"><span class="muted">{% t 'total' %}</span><b id="subtotal">0</b></div>
+    <label class="row">{% t 'discount' %}<input id="discount" type="number" min="0" step="any" inputmode="numeric" value="0"></label>
+    <div class="sum big"><span>{% t 'to_pay' %}</span><b id="total">0</b></div>
+    <div class="sum"><span></span><small class="muted">≈ $<span id="usd">0.00</span></small></div>
+    <label class="row">{% t 'cash_given' %}<input id="given" type="number" min="0" step="any" inputmode="numeric" placeholder="0"></label>
+    <div class="sum ok" id="changeRow" hidden><span>{% t 'change' %}</span><b id="change">0</b></div>
+    <p id="msg" class="error"></p>
+    <div class="pay">
+      <button class="btn pay-btn cash" data-method="cash">{% t 'cash' %}<small>F8</small></button>
+      <button class="btn pay-btn card-pay" data-method="card">{% t 'card' %}<small>F9</small></button>
+      <button class="btn pay-btn transfer" data-method="transfer">{% t 'transfer' %}<small>F10</small></button>
+      <button class="btn pay-btn debt" data-method="debt">{% t 'debt' %}<small>F11</small></button>
+    </div>
+  </aside>
+</div>
+
+<div id="debtModal" class="modal" hidden>
+  <div class="card dialog">
+    <h2>{% t 'debt_sale' %}</h2>
+    <p class="muted">{% t 'to_pay' %}: <b id="debtTotal"></b></p>
+    <label class="block">{% t 'select_customer' %}<input id="custSearch" placeholder="{% t 'find_customer' %}" autocomplete="off"></label>
+    <div id="custList" class="cust-list"></div>
+    <details id="custAdd">
+      <summary class="btn">+ {% t 'add_customer' %}</summary>
+      <div class="inline add-form">
+        <input id="newName" placeholder="{% t 'name' %}">
+        <input id="newPhone" placeholder="{% t 'phone' %}" inputmode="tel">
+        <button id="newSave" class="btn primary">{% t 'save' %}</button>
+      </div>
+    </details>
+    <label class="block">{% t 'prepayment' %}<input id="prepay" type="number" min="0" step="any" inputmode="numeric" placeholder="0"></label>
+    <p id="debtMsg" class="error"></p>
+    <div class="inline end">
+      <button id="debtCancel" class="btn">{% t 'cancel' %}</button>
+      <button id="debtConfirm" class="btn primary" disabled>{% t 'debt_sale' %}</button>
+    </div>
+  </div>
+</div>
+
+<div id="returnModal" class="modal" hidden>
+  <div class="card dialog wide-dialog">
+    <div class="card-head"><h2>↩ {% t 'return' %}</h2><button id="retClose" class="link" type="button">✕</button></div>
+
+    <label class="block">{% t 'pos_return_step1' %}
+      <select id="retReason"><option value="">—</option>
+        {% for r in return_reasons %}<option value="{{ r.pk }}">{{ r.name }}{% if not r.returns_to_stock %} ({% t 'returns_to_stock' %}: {% t 'no' %}){% endif %}</option>{% endfor %}
+      </select></label>
+
+    <div id="retStep2" class="ret-step" hidden>
+      <label class="block">{% t 'pos_return_step2' %}<input id="retSearch" placeholder="{% t 'search_hint' %}" autocomplete="off"></label>
+      <small class="muted">{% t 'pos_return_hint' %}</small>
+      <div id="retList" class="ret-list"></div>
+    </div>
+
+    <div id="retStep3" class="ret-step" hidden>
+      <h3>{% t 'pos_return_step3' %}</h3>
+      <div id="retChosen" class="ret-chosen"></div>
+      <div class="form-grid">
+        <div class="field"><label>{% t 'qty' %}</label><input id="retQty" type="number" min="0" step="any"></div>
+        <div class="field full"><label>{% t 'refund_method' %}</label>
+          <div class="ret-methods" id="retMethods">
+            <button type="button" class="ret-method" data-m="cash">{% t 'cash' %}<small></small></button>
+            <button type="button" class="ret-method" data-m="card">{% t 'card' %}<small></small></button>
+            <button type="button" class="ret-method" data-m="transfer">{% t 'transfer' %}<small></small></button>
+          </div>
+          <span class="help" id="retPaidInfo"></span>
+        </div>
+        <div class="field full"><label>{% t 'note' %}</label><input id="retNote" maxlength="200"></div>
+      </div>
+      <div class="sum big"><span>{% t 'refund' %}</span><b id="retAmount">0</b></div>
+    </div>
+
+    <p id="retMsg" class="error"></p>
+    <div class="inline end">
+      <button id="retCancel" class="btn" type="button">{% t 'cancel' %}</button>
+      <button id="retConfirm" class="btn primary" type="button" disabled>↩ {% t 'return' %}</button>
+    </div>
+  </div>
+</div>
+
+<div id="done" class="modal" hidden>
+  <div class="card dialog center">
+    <h2>✓ {% t 'sale_done' %}</h2>
+    <p id="doneSummary">{% t 'sale_no' %}<b id="doneNo"></b> · <span id="doneLabel">{% t 'to_pay' %}</span>: <b id="doneTotal"></b></p>
+    <p id="doneChangeRow" class="big-change">{% t 'change' %}: <b id="doneChange"></b></p>
+    <div class="inline center-row">
+      <a id="doneReceipt" class="btn primary" target="receipt">{% t 'print' %}</a>
+      <button id="doneClose" class="btn">OK (Enter)</button>
+    </div>
+  </div>
+</div>
+{{ pos_config|json_script:"pos-config" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/pos.js' %}?v=8"></script>{% endblock %}

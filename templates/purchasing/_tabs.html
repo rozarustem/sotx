@@ -1,0 +1,4 @@
+{% load pos_tags %}{% with n=request.resolver_match.url_name %}<div class="tabs">
+  <a href="{% url 'purchase_list' %}" class="{% if 'purchase' in n %}on{% endif %}">{% t 'purchases' %}</a>
+  <a href="{% url 'supplier_list' %}" class="{% if 'supplier' in n %}on{% endif %}">{% t 'suppliers' %}</a>
+</div>{% endwith %}

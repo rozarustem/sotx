@@ -1,0 +1,45 @@
+# Daily local run of Sotx in Docker: Django (gunicorn) + PostgreSQL, Django admin at /admin/.
+#   Start:  docker compose up -d --build      → http://localhost:8001
+#   Stop:   docker compose down               (data stays in the "possystem_pgdata" volume)
+# Own Docker project "possystem": containers, network and volume are separate from other projects.
+# Values such as DB_PASSWORD and SECRET_KEY are read from the git-ignored .env file.
+name: possystem
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${DB_NAME:-posplatform}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["127.0.0.1:5434:5432"]   # pgAdmin / psql from Windows: localhost:5434 (5432 is the Windows PostgreSQL)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-posplatform}"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    build: .
+    image: possystem-app
+    environment:
+      DEBUG: "0"
+      COOKIE_SECURE: "0"          # plain http on this computer; AWS turns it on behind HTTPS
+      SERVE_MEDIA: "1"            # product photos from ./media (AWS uses S3 instead)
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      ALLOWED_HOSTS: "localhost,127.0.0.1"
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-posplatform}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_SSLMODE: disable
+      WEB_CONCURRENCY: "2"
+    ports: ["127.0.0.1:8001:8000"]
+    volumes: ["./media:/app/media"]  # photos and Excel exports stay in the project folder
+    depends_on:
+      db: { condition: service_healthy }   # start only when PostgreSQL accepts connections
+    restart: unless-stopped
+
+volumes:
+  pgdata:

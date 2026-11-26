@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'new_transfer' %}{% endblock %}
+{% block content %}
+{% include 'inventory/_wh_tabs.html' %}
+<form method="post" class="card">
+  {% csrf_token %}
+  <input type="hidden" name="kind" value="{% if internal %}internal{% else %}branch{% endif %}">
+  <h2>{% t 'new_transfer' %} · {% if internal %}{% t 'internal_transfers' %}{% else %}{% t 'branch_transfers' %}{% endif %}</h2>
+  {% include '_fields.html' with wide="note" %}
+  {% include '_doc_items.html' with cols="" %}
+  <div class="form-actions">
+    <button class="btn" name="save" value="1">{% t 'save' %} ({% t 'draft' %})</button>
+    <button class="btn primary" name="complete" value="1">{% t 'save' %} + {% t 'complete' %}</button>
+    <a class="btn" href="{% url 'transfer_list' %}?kind={% if internal %}internal{% else %}branch{% endif %}">{% t 'cancel' %}</a>
+  </div>
+</form>
+{% endblock %}

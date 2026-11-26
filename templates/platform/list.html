@@ -1,0 +1,47 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block title %}{% t 'platform' %} · {{ brand }}{% endblock %}
+{% block topbar %}{% include 'platform/_header.html' %}{% endblock %}
+{% block content %}
+<div class="kpis">
+  <a class="kpi" href="?" style="text-decoration:none;color:inherit"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-5 9 5v11H3V9z"/></svg></span>
+    <div><small>{% t 'shops' %}</small><b>{{ stats.total }}</b></div></a>
+  <a class="kpi" href="?" style="text-decoration:none;color:inherit"><span class="kpi-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 13l4 4L19 7"/></svg></span>
+    <div><small>{% t 'active' %}</small><b>{{ stats.active }}</b></div></a>
+  <a class="kpi" href="?state=expired" style="text-decoration:none;color:inherit"><span class="kpi-icon orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 8v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z"/></svg></span>
+    <div><small>{% t 'expired_short' %}</small><b>{{ stats.expired }}</b></div></a>
+  <a class="kpi" href="?state=blocked" style="text-decoration:none;color:inherit"><span class="kpi-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 5l14 14M12 21a9 9 0 100-18 9 9 0 000 18z"/></svg></span>
+    <div><small>{% t 'blocked' %}</small><b>{{ stats.blocked }}</b></div></a>
+</div>
+
+<div class="bar">
+  <form method="get" class="inline">
+    <input name="q" value="{{ q }}" placeholder="{% t 'search' %}..." class="w-md">
+    <select name="state"><option value="">{% t 'status' %}: {% t 'all' %}</option>
+      <option value="soon" {% if state == 'soon' %}selected{% endif %}>{% t 'expires_soon' %}</option>
+      <option value="expired" {% if state == 'expired' %}selected{% endif %}>{% t 'expired_short' %}</option>
+      <option value="blocked" {% if state == 'blocked' %}selected{% endif %}>{% t 'blocked' %}</option></select>
+    <button class="btn">{% t 'filter' %}</button>{% if q or state %}<a class="btn" href="?">{% t 'reset' %}</a>{% endif %}
+  </form>
+  <a class="btn primary" href="{% url 'platform_new' %}">+ {% t 'new_shop' %}</a>
+</div>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>{% t 'org_name' %}</th><th>{% t 'role_owner' %}</th><th>{% t 'plan' %}</th><th>{% t 'paid_until' %}</th>
+    <th class="num">{% t 'branches' %}</th><th class="num">{% t 'users_count' %}</th><th>{% t 'status' %}</th><th></th></tr></thead>
+  {% for s in shops %}{% with owner=owners|get_item:s.pk %}
+  <tr class="{% if not s.is_active %}muted{% endif %}">
+    <td><a href="{% url 'platform_edit' s.pk %}"><b>{{ s.name }}</b></a>{% if s.note %}<br><small class="muted">{{ s.note }}</small>{% endif %}</td>
+    <td>{{ owner.display_name|default:"—" }}<br><small class="muted">{{ owner.username }} {{ s.phone }}</small></td>
+    <td><span class="badge info">{% with 'plan_'|add:s.plan as key %}{% t key %}{% endwith %}</span></td>
+    <td>{{ s.paid_until|date:"d.m.Y" }}<br>{% if not s.is_active_subscription %}<span class="badge bad">{% t 'expired_short' %}</span>{% elif s.days_left <= 7 %}<span class="badge warn">{{ s.days_left }} {% t 'days_left' %}</span>{% else %}<small class="muted">{{ s.days_left }} {% t 'days_left' %}</small>{% endif %}</td>
+    <td class="num">{{ branches|get_item:s.pk|default:0 }}</td><td class="num">{{ s.users_count }}</td>
+    <td>{% if s.is_active %}<span class="badge ok">{% t 'active' %}</span>{% else %}<span class="badge bad">{% t 'blocked' %}</span>{% endif %}</td>
+    <td class="actions">
+      <form method="post" action="{% url 'platform_extend' s.pk 30 %}">{% csrf_token %}<button class="btn sm">{% t 'days_30' %}</button></form>
+      <form method="post" action="{% url 'platform_extend' s.pk 365 %}">{% csrf_token %}<button class="btn sm">{% t 'days_365' %}</button></form>
+      <a href="{% url 'platform_edit' s.pk %}">{% t 'edit' %}</a>
+    </td>
+  </tr>{% endwith %}
+  {% empty %}<tr><td colspan="8" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

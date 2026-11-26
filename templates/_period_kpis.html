@@ -1,0 +1,20 @@
+{% load pos_tags %}
+{# Summary cards with a period switch. Context: totals, period, show_debt_total (dashboard), customer_debt #}
+<div class="period-bar">
+  <div class="period-tabs">
+    {% for key, label in period_choices %}<a href="?period={{ key }}" class="{% if period == key %}on{% endif %}">{% t label %}</a>{% endfor %}
+  </div>
+  <a href="{% url 'report' %}?preset=today">{% t 'daily_in_reports' %} →</a>
+</div>
+<div class="kpis" data-live="kpis">
+  <div class="kpi"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 7h12l-1 13H7L6 7zM9 7V5a3 3 0 016 0v2"/></svg></span>
+    <div><small>{% t 'sales_total' %}</small><b>{{ totals.total|money }}</b><small>{% t 'orders' %}: {{ totals.count }}{% if totals.refunds %} · {% t 'returns' %}: {{ totals.refunds|money }}{% endif %}</small></div></div>
+  <div class="kpi"><span class="kpi-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h18v10H3zM12 14a2 2 0 100-4 2 2 0 000 4z"/></svg></span>
+    <div><small>{% t 'cash' %}</small><b>{{ totals.cash|money }}</b></div></div>
+  <div class="kpi"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18v12H3zM3 10h18"/></svg></span>
+    <div><small>{% t 'card' %}</small><b>{{ totals.card|money }}</b></div></div>
+  <div class="kpi"><span class="kpi-icon violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17L17 7M17 7H9M17 7v8"/></svg></span>
+    <div><small>{% t 'transfer' %}</small><b>{{ totals.transfer|money }}</b></div></div>
+  <div class="kpi"><span class="kpi-icon orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4zM8 9h8M8 13h5"/></svg></span>
+    <div><small>{% t 'debt' %}</small><b>{{ totals.debt|money }}</b>{% if customer_debt is not None %}<small>{% t 'total_debt' %}: {{ customer_debt|money }}</small>{% endif %}</div></div>
+</div>
