@@ -24,9 +24,12 @@ data "aws_ssm_parameter" "al2023" {
 }
 
 locals {
-  https      = var.certificate_arn != ""
-  ssm_prefix = "/${var.project}"
-  image      = "${aws_ecr_repository.app.repository_url}:latest"
+  # HTTPS is on when a domain (certificate made here) or a ready certificate ARN is given.
+  https           = var.domain != "" || var.certificate_arn != ""
+  site_host       = var.domain != "" ? var.domain : aws_lb.app.dns_name
+  certificate_arn = var.domain != "" ? aws_acm_certificate_validation.site[0].certificate_arn : var.certificate_arn
+  ssm_prefix      = "/${var.project}"
+  image           = "${aws_ecr_repository.app.repository_url}:latest"
   github_oidc_arn = (var.github_oidc_provider_arn != "" ? var.github_oidc_provider_arn
   : aws_iam_openid_connect_provider.github[0].arn)
 }
@@ -263,7 +266,7 @@ resource "aws_launch_template" "app" {
     db_host    = aws_db_instance.db.address
     bucket     = aws_s3_bucket.media.bucket
     log_group  = aws_cloudwatch_log_group.app.name
-    origin     = "${local.https ? "https" : "http"}://${aws_lb.app.dns_name}"
+    origin     = "${local.https ? "https" : "http"}://${local.site_host}"
     secure     = local.https ? "1" : "0"
   }))
 }
@@ -367,10 +370,55 @@ resource "aws_lb_listener" "https" {
   load_balancer_arn = aws_lb.app.arn
   port              = 443
   protocol          = "HTTPS"
-  certificate_arn   = var.certificate_arn
+  certificate_arn   = local.certificate_arn
   default_action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.app.arn
+  }
+}
+
+# ───────────────────────── Custom domain: free ACM certificate + Route 53 records (optional) ─────────────────────────
+# Only new records are added to the hosted zone (the certificate check and the site name); existing ones stay.
+data "aws_route53_zone" "main" {
+  count = var.domain != "" ? 1 : 0
+  name  = var.route53_zone
+}
+
+resource "aws_acm_certificate" "site" {
+  count             = var.domain != "" ? 1 : 0
+  domain_name       = var.domain
+  validation_method = "DNS"
+  lifecycle { create_before_destroy = true }
+}
+
+resource "aws_route53_record" "cert_validation" {
+  for_each = {
+    for option in(var.domain != "" ? aws_acm_certificate.site[0].domain_validation_options : []) :
+    option.domain_name => option
+  }
+  zone_id         = data.aws_route53_zone.main[0].zone_id
+  name            = each.value.resource_record_name
+  type            = each.value.resource_record_type
+  records         = [each.value.resource_record_value]
+  ttl             = 60
+  allow_overwrite = true
+}
+
+resource "aws_acm_certificate_validation" "site" {
+  count                   = var.domain != "" ? 1 : 0
+  certificate_arn         = aws_acm_certificate.site[0].arn
+  validation_record_fqdns = [for record in aws_route53_record.cert_validation : record.fqdn]
+}
+
+resource "aws_route53_record" "site" {
+  count   = var.domain != "" ? 1 : 0
+  zone_id = data.aws_route53_zone.main[0].zone_id
+  name    = var.domain
+  type    = "A"
+  alias {
+    name                   = aws_lb.app.dns_name
+    zone_id                = aws_lb.app.zone_id
+    evaluate_target_health = true
   }
 }
 

@@ -276,6 +276,7 @@ cd infra; terraform apply -var="github_repo=<login>/<repo>"
 Serverlar 3–5 daqiqada ko'tariladi; `terraform output app_url` → `/health/` → `{"status": "ok"}`.
 
 **6. GitHub → Settings → Variables:** `AWS_REGION`, `AWS_ROLE_ARN`, `ECR_REPOSITORY`, `ASG_NAME` (qiymatlar `terraform output` da). Shundan keyin har `main` ga push avtomatik deploy qiladi.
+Akkauntda vCPU limiti tor bo'lsa (Free plan: 8 vCPU) yana `MIN_HEALTHY_PERCENT = 0`: deploy paytida eski server avval almashtiriladi (3–5 daqiqa uzilish), chunki qo'shimcha server uchun joy yo'q.
 
 **7. Platforma egasi akkaunti:** AWS Console → EC2 → instansiya → **Connect → Session Manager**:
 ```bash
@@ -283,7 +284,15 @@ sudo docker exec -it pos python manage.py createsuperuser
 ```
 Kuchli parol qo'ying (lokal `admin/admin` faqat sinov uchun edi). So'ng `terraform output app_url` manzilida kiring → **Platforma paneli** → do'konlar yarating.
 
-**8. HTTPS (ixtiyoriy):** domen + ACM sertifikat bo'lsa `terraform apply -var="certificate_arn=..."` — ALB 443 ni ochadi, 80 ni unga yo'naltiradi.
+**8. Domen va HTTPS:** domen DNS'i Route 53 da bo'lsa, `infra/*.auto.tfvars` ga ikki qator yetarli:
+```hcl
+domain       = "sotx.penaura.uz"
+route53_zone = "penaura.uz"
+```
+Terraform bepul ACM sertifikat oladi, uni Route 53 orqali tasdiqlaydi, `sotx` yozuvini load balancer'ga yo'naltiradi, 443 ni ochadi va 80 ni https'ga yo'naltiradi. Zonadagi boshqa yozuvlarga tegilmaydi.
+DNS boshqa joyda bo'lsa: ACM sertifikatini qo'lda olib, `-var="certificate_arn=..."` bering.
+
+**Hozirgi deploy:** https://sotx.penaura.uz — Sydney (ap-southeast-2), 1 × t3.micro, RDS db.t4g.micro.
 
 ### Real ma'lumot: noldan boshlash yoki lokal bazani ko'chirish
 - **Tavsiya: noldan boshlash.** AWS dagi baza bo'sh boshlanadi. Unda faqat migratsiyalar yaratgan platforma standartlari (o'lchov birliklari, sabablar va h.k.) bo'ladi. Lokal bazangizda test savdolari bor, ularni real tizimga olib o'tmagan ma'qul.

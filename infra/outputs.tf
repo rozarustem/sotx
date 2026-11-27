@@ -1,6 +1,6 @@
 output "app_url" {
   description = "Public address of the application (the load balancer)"
-  value       = "${local.https ? "https" : "http"}://${aws_lb.app.dns_name}"
+  value       = "${local.https ? "https" : "http"}://${local.site_host}"
 }
 output "ecr_repository" {
   description = "Set as GitHub variable ECR_REPOSITORY"

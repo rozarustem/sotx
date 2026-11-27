@@ -52,3 +52,15 @@ variable "github_oidc_provider_arn" {
   type        = string
   default     = ""
 }
+
+variable "domain" {
+  description = "Optional site name, e.g. sotx.example.uz. A free ACM certificate and the DNS records are created in Route 53."
+  type        = string
+  default     = ""
+}
+
+variable "route53_zone" {
+  description = "Route 53 hosted zone that holds the domain, e.g. example.uz (used only when domain is set)."
+  type        = string
+  default     = ""
+}

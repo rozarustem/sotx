@@ -68,8 +68,10 @@ jobs:
           docker build -t "$IMAGE:${GITHUB_SHA}" -t "$IMAGE:latest" .
           docker push "$IMAGE:${GITHUB_SHA}"
           docker push "$IMAGE:latest"
-      - name: Rolling update (instance refresh keeps >= 50% healthy capacity)
+      - name: Rolling update (instance refresh)
         run: |
           aws autoscaling start-instance-refresh \
             --auto-scaling-group-name "${{ vars.ASG_NAME }}" \
-            --preferences '{"MinHealthyPercentage":50,"InstanceWarmup":120}'
+            --preferences '{"MinHealthyPercentage":${{ vars.MIN_HEALTHY_PERCENT || 50 }},"InstanceWarmup":120}'
+        # MIN_HEALTHY_PERCENT=0 when the account's vCPU quota leaves no room for an extra instance during
+        # the rollout (the old instance is replaced first: a few minutes of downtime per deploy).
