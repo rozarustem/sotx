@@ -46,3 +46,9 @@ variable "certificate_arn" {
   type        = string
   default     = ""
 }
+
+variable "github_oidc_provider_arn" {
+  description = "ARN of an existing GitHub OIDC provider in this account (only one may exist). Empty = create it."
+  type        = string
+  default     = ""
+}

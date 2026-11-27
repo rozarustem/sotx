@@ -27,6 +27,8 @@ locals {
   https      = var.certificate_arn != ""
   ssm_prefix = "/${var.project}"
   image      = "${aws_ecr_repository.app.repository_url}:latest"
+  github_oidc_arn = (var.github_oidc_provider_arn != "" ? var.github_oidc_provider_arn
+  : aws_iam_openid_connect_provider.github[0].arn)
 }
 
 # ───────────────────────── Secrets (never in git; state file is git-ignored) ─────────────────────────
@@ -400,7 +402,9 @@ resource "aws_cloudwatch_metric_alarm" "rds_cpu" {
 }
 
 # ───────────────────────── CI/CD: GitHub Actions assumes this role via OIDC (no access keys) ─────────────────────────
+# An AWS account can hold only one GitHub OIDC provider: reuse it if another project already created it.
 resource "aws_iam_openid_connect_provider" "github" {
+  count           = var.github_oidc_provider_arn == "" ? 1 : 0
   url             = "https://token.actions.githubusercontent.com"
   client_id_list  = ["sts.amazonaws.com"]
   thumbprint_list = ["6938fd4d98bab03faadb97b34396831e3780aea1"]
@@ -411,7 +415,7 @@ data "aws_iam_policy_document" "github_assume" {
     actions = ["sts:AssumeRoleWithWebIdentity"]
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github.arn]
+      identifiers = [local.github_oidc_arn]
     }
     condition {
       test     = "StringEquals"
