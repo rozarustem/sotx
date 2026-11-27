@@ -1,15 +1,24 @@
 {% extends 'base.html' %}{% load pos_tags %}
 {% block page_title %}{% t 'dashboard' %}{% endblock %}
 {% block content %}
-{% include '_period_kpis.html' %}
+{# Money = what is in the till of this branch: exactly the numbers of the Finance page. #}
+<div class="till-tiles" data-live="till">
+  <a class="method-total till-main" href="{% url 'finance' %}">
+    <span>{% t 'till_total' %}</span><b data-balance>{{ till.total|money }}</b>
+    <small>{% t 'today' %}: <span class="in">+{{ today_flow.in_total|money }}</span> · <span class="out">{{ today_flow.out_total|money }}</span></small>
+  </a>
+  <a class="method-total" href="{% url 'finance' %}?method=cash"><span>{% t 'cash' %}</span><b data-balance>{{ till.cash|money }}</b></a>
+  <a class="method-total" href="{% url 'finance' %}?method=card"><span>{% t 'card' %}</span><b data-balance>{{ till.card|money }}</b></a>
+  <a class="method-total" href="{% url 'finance' %}?method=transfer"><span>{% t 'transfer' %}</span><b data-balance>{{ till.transfer|money }}</b></a>
+</div>
 
 <div class="grid-2">
   <div class="card">
-    <div class="card-head"><h3>{% t 'last_7_days' %}</h3><a href="{% url 'report' %}?preset=week">{% t 'reports' %} →</a></div>
+    <div class="card-head"><h3>{% t 'till_7_days' %}</h3><a href="{% url 'report' %}?preset=week">{% t 'reports' %} →</a></div>
     <div class="bars" data-live="chart">
       {% for d in chart %}
       <div class="bar-col" title="{{ d.total|money }}">
-        <small>{% if d.total %}{{ d.total|money }}{% endif %}</small>
+        <small>{{ d.total|money }}</small>
         <div class="bar-fill" style="height:{{ d.pct }}%"></div>
         <small>{{ d.day|date:"d.m" }}</small>
       </div>

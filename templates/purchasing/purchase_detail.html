@@ -25,7 +25,9 @@
     <h3>{% t 'receive' %}</h3>
     <div class="field"><label>{% t 'paid' %}</label><input name="paid" type="number" step="any" min="0" max="{{ purchase.total|qty }}" value="0"></div>
     <div class="field" style="margin-top:10px"><label>{% t 'pay_from' %}</label>
-      <select name="account">{% for a in accounts %}<option value="{{ a.pk }}">{{ a.name }} ({% t 'cash' %} {{ a.balance_cash|money }} · {% t 'card' %} {{ a.balance_card|money }} · {% t 'transfer' %} {{ a.balance_transfer|money }})</option>{% endfor %}</select></div>
+      {% if register %}<div class="note-box">{{ register.name }} · {{ register.branch.name }}<br>
+        <small>{% t 'cash' %} {{ register.balance_cash|money }} · {% t 'card' %} {{ register.balance_card|money }} · {% t 'transfer' %} {{ register.balance_transfer|money }}</small></div>
+      {% else %}<div class="note-box">{% t 'no_account' %}</div>{% endif %}</div>
     <div class="field" style="margin-top:10px"><label>{% t 'pay_method' %}</label><select name="method"><option value="cash">{% t 'cash' %}</option><option value="card">{% t 'card' %}</option><option value="transfer">{% t 'transfer' %}</option></select></div>
     <p class="muted">{% t 'debt_left' %} → {% t 'supplier' %}</p>
     <div class="form-actions"><button class="btn primary">{% t 'receive' %}</button></div>

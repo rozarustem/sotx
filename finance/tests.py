@@ -1,13 +1,17 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from core.errors import BusinessError
 from core.testing import make_org, make_product, make_user
+from purchasing.models import Purchase, PurchaseItem, Supplier
 from sales.services import CartLine, create_sale
 
+from . import selectors
 from .models import Account, Transaction
 from .services import income_or_expense, move_money, record, register_for
 
@@ -172,3 +176,45 @@ class IncomeExpenseTests(TestCase):
         self.assertEqual(self.register.balance_cash, Decimal("1000"))
         with self.assertRaises(BusinessError):
             income_or_expense(account=self.register, method="card", amount=Decimal("1"), income=False)
+
+
+class LedgerTests(TestCase):
+    """One source for money: the register selectors. Opening + movements = closing = what Finance shows."""
+
+    def setUp(self):
+        self.owner, self.branch = make_org()
+        self.org = self.owner.organization
+        self.register = Account.objects.get(branch=self.branch)
+
+    def test_cash_flow_adds_up_to_the_till(self):
+        income_or_expense(account=self.register, method="cash", amount=Decimal("5000"), income=True)
+        product = make_product(self.org, price="1000", stock="5", warehouse=self.branch.default_warehouse)
+        create_sale(cashier=self.owner, branch=self.branch, lines=[CartLine(product.pk, Decimal(2))], card=2000)
+        income_or_expense(account=self.register, method="cash", amount=Decimal("1500"), income=False)
+        today = timezone.localdate()
+        flow = selectors.cash_flow(organization_id=self.org.pk, start=today, end=today, branch_id=self.branch.pk)
+        self.assertEqual((flow.opening_total, flow.in_total, flow.out_total, flow.closing_total),
+                         (Decimal("0"), Decimal("7000"), Decimal("-1500"), Decimal("5500")))
+        self.assertEqual(flow.closing_total, selectors.balances(self.org.pk, self.branch.pk)["total"])
+        kinds = {kind: total for kind, _, total in flow.rows}
+        self.assertEqual(kinds, {"sale": Decimal("2000"), "income": Decimal("5000"), "expense": Decimal("-1500")})
+        yesterday = today - timedelta(days=1)
+        before = selectors.cash_flow(
+            organization_id=self.org.pk, start=yesterday, end=yesterday, branch_id=self.branch.pk)
+        self.assertEqual(before.closing_total, Decimal("0"))  # nothing was in the till yesterday
+
+    def test_purchase_and_supplier_payment_leave_the_active_register(self):
+        income_or_expense(account=self.register, method="cash", amount=Decimal("10000"), income=True)
+        supplier = Supplier.objects.create(organization=self.org, name="Ulgurji")
+        product = make_product(self.org, price="1000", cost="600")
+        purchase = Purchase.objects.create(organization=self.org, supplier=supplier, user=self.owner,
+                                           warehouse=self.branch.default_warehouse)
+        PurchaseItem.objects.create(purchase=purchase, product=product, quantity=Decimal(10), cost=Decimal(600))
+        self.client.force_login(self.owner)
+        page = self.client.get(reverse("purchase_detail", args=[purchase.pk]))
+        self.assertEqual(page.context["register"], self.register)
+        self.assertNotContains(page, 'name="account"')  # no manual choice of register
+        self.client.post(reverse("purchase_receive", args=[purchase.pk]), {"paid": "4000", "method": "cash"})
+        self.client.post(reverse("supplier_pay", args=[supplier.pk]), {"amount": "2000", "method": "cash"})
+        self.register.refresh_from_db()
+        self.assertEqual(self.register.balance_cash, Decimal("4000"))  # 10000 - 4000 - 2000

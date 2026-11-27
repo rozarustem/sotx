@@ -166,11 +166,14 @@ class ReportTests(TestCase):
         create_sale(cashier=owner, branch=branch, lines=[CartLine(product.pk, Decimal(2))], cash=2000)
         create_sale(cashier=kassir, branch=branch2, lines=[CartLine(product.pk, Decimal(3))], card=3000)
         self.client.force_login(owner)
-        report = self.client.get(reverse("report"), {"preset": "today"}).context["report"]
+        report = self.client.get(reverse("report"), {"preset": "today", "branch": "all"}).context["report"]
         self.assertEqual((report.revenue, report.sales_count, report.profit), (Decimal("5000"), 2, Decimal("2000")))
         by_branch = self.client.get(reverse("report"), {"preset": "today", "branch": branch2.pk}).context["report"]
         self.assertEqual(by_branch.revenue, Decimal("3000"))
-        by_cashier = self.client.get(reverse("report"), {"preset": "today", "cashier": kassir.pk}).context["report"]
+        till2 = self.client.get(reverse("report"), {"preset": "today", "branch": branch2.pk}).context["flow"]
+        self.assertEqual(till2.closing_total, Decimal("3000"))  # branch 2's till only
+        by_cashier = self.client.get(reverse("report"), {"preset": "today", "branch": "all",
+                                                         "cashier": kassir.pk}).context["report"]
         self.assertEqual(by_cashier.methods["card"], Decimal("3000"))
         self.assertEqual(self.client.get(reverse("report_excel"), {"preset": "today"}).status_code, 200)
 
@@ -241,7 +244,7 @@ class PosReturnTests(TestCase):
 
 
 class SummaryAndOwnReportTests(TestCase):
-    """Cards show all-time totals by default (switchable); cashiers get reports of their own sales only."""
+    """Money everywhere is the till; cashiers get reports of their own sales only."""
 
     def setUp(self):
         self.owner, self.branch = make_org()
@@ -254,19 +257,24 @@ class SummaryAndOwnReportTests(TestCase):
                           cash=2000)
         Sale.objects.filter(pk=old.pk).update(created_at=old.created_at - timedelta(days=40))
 
-    def test_dashboard_defaults_to_all_time(self):
+    def test_dashboard_money_is_the_till(self):
+        """Dashboard, Finance and Reports show one number for money: what is in the till."""
         self.client.force_login(self.owner)
-        totals = self.client.get(reverse("dashboard")).context["totals"]
-        self.assertEqual((totals["total"], totals["count"]), (Decimal("10000"), 3))
-        today = self.client.get(reverse("dashboard"), {"period": "today"}).context["totals"]
-        self.assertEqual((today["total"], today["cash"], today["card"]), (Decimal("8000"), Decimal("3000"),
-                                                                            Decimal("5000")))
+        till = self.client.get(reverse("dashboard")).context["till"]
+        self.assertEqual((till["cash"], till["card"], till["total"]),
+                         (Decimal("5000"), Decimal("5000"), Decimal("10000")))
+        finance = dict(self.client.get(reverse("finance")).context["method_totals"])
+        self.assertEqual(finance, {m: till[m] for m in ("cash", "card", "transfer")})
+        flow = self.client.get(reverse("report"), {"preset": "week"}).context["flow"]
+        self.assertEqual(flow.closing_total, till["total"])
 
     def test_cashier_report_is_limited_to_own_sales(self):
         self.client.force_login(self.kassir)
         page = self.client.get(reverse("report"), {"preset": "today", "cashier": self.owner.pk})  # tries others
         self.assertEqual(page.context["report"].revenue, Decimal("3000"))
         self.assertNotContains(page, 'name="cashier"')
+        self.assertIsNone(page.context["flow"])  # a cashier does not see the till totals
+        self.assertEqual(self.client.get(reverse("report_excel"), {"preset": "today"}).status_code, 200)
         menu = [m["label"] for m in page.context["menu"]]
         self.assertIn("Hisobotlar", menu)
         self.assertEqual(self.client.get(reverse("report_excel"), {"preset": "today"}).status_code, 200)

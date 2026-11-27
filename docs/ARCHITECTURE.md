@@ -1,7 +1,6 @@
 # Sotx arxitekturasi — bir qarashda
 
-Hujjat 3 qismdan iborat:
-**1)** AWS ga tayyorlik holati, **2)** bulut arxitekturasi (serverlar qayerda), **3)** kod arxitekturasi (qaysi papka nima qiladi).
+**1)** AWS ga tayyorlik · **2)** bulut arxitekturasi va portlar · **3)** qaysi arxitektura tanlangan va nega · **4)** kod xaritasi (qaysi papka va fayl nima qiladi) · **5–7)** ishga tushirish, deploy, himoya uchun dalillar.
 
 ---
 
@@ -16,7 +15,7 @@ Hujjat 3 qismdan iborat:
 | Docker image | ✅ `Dockerfile` (statik fayllar ichida, WhiteNoise bilan) | `Dockerfile` |
 | Infratuzilma kod sifatida | ✅ Terraform: default VPC, ALB, ASG, RDS, S3, IAM, SG, CloudWatch, ECR | `infra/` |
 | CI/CD | ✅ GitHub Actions: lint → test → build → ECR → rolling deploy | `.github/workflows/ci-cd.yml` |
-| Testlar | ✅ 110 ta test (PostgreSQL da) | `*/tests.py` |
+| Testlar | ✅ 112 ta test (PostgreSQL da) | `*/tests.py` |
 | Sirlar | ✅ kodda yo'q: AWS da SSM Parameter Store, lokalda `.env` (gitga kirmaydi) | `infra/main.tf`, `.gitignore` |
 
 **Siz qilishingiz kerak bo'lganlar** (bularni o'zingiz qilasiz, chunki ular sizning AWS akkauntingiz va pulingiz bilan bog'liq):
@@ -25,7 +24,7 @@ Hujjat 3 qismdan iborat:
 3. `terraform apply` — bu **pullik** resurslarni yaratadi (taxminan ALB + RDS + 2×EC2).
 4. Platforma egasi akkauntini AWS dagi bazada yaratish. Lokal `admin/admin` u yerga **o'tmaydi**.
 
-Batafsil qadamlar — [5-bo'lim](#5-deploy-qadamlari).
+Batafsil qadamlar — [6-bo'lim](#6-deploy-qadamlari).
 
 ---
 
@@ -76,6 +75,16 @@ Batafsil qadamlar — [5-bo'lim](#5-deploy-qadamlari).
 | **SSM Parameter Store** | DB paroli va `SECRET_KEY` (SecureString). Kodda ham, GitHub da ham yo'q. |
 | **CloudWatch** | Konteyner loglari (`/possystem/app`), EC2/ALB/RDS metrikalari, alarmlar (UnHealthyHostCount, RDS CPU). |
 
+### Ochiq portlar va ularning vazifasi (PDF 2.4)
+
+| Port | Kimga ochiq | Nima uchun |
+|---|---|---|
+| **80 (HTTP)** | internet → ALB | sayt manzili; HTTPS ulangach 443 ga yo'naltiradi |
+| **443 (HTTPS)** | internet → ALB | shifrlangan ulanish (domen + ACM sertifikat bo'lsa) |
+| **8000** | faqat ALB → EC2 | ilova (gunicorn). Internetdan to'g'ridan-to'g'ri ochiq emas |
+| **5432 (PostgreSQL)** | faqat EC2 → RDS | baza. Internetga umuman ochiq emas (`publicly_accessible=false`) |
+| **22 (SSH)** | **yopiq** | serverga kirish SSM Session Manager orqali (kalitsiz, portsiz). Kerak bo'lsa faqat `ssh_cidr` dagi bitta IP uchun ochiladi |
+
 ### Nega bir nechta server bir vaqtda ishlay oladi ("stateless")
 - **Sessiyalar bazada** (`SESSION_ENGINE=db`) — foydalanuvchi istalgan serverga tushsa ham tizimdan chiqib ketmaydi.
 - **Fayllar S3 da**, server diskida emas.
@@ -86,62 +95,120 @@ Batafsil qadamlar — [5-bo'lim](#5-deploy-qadamlari).
 
 ---
 
-## 3. Kod arxitekturasi — qaysi papka nima
+## 3. Qaysi arxitektura tanlangan va nega
 
-```
-possystem/
-├── config/            ⚙  SOZLAMA: settings.py (hamma narsa env dan), urls.py (barcha manzillar)
-│
-├── core/              🧱 POYDEVOR — hamma modul shunga tayanadi
-│   ├── models.py         Organization (do'kon), Branch (filial), User (xodim+ruxsat), PlatformSettings, DefaultItem
-│   ├── middleware.py     har so'rovda: til + qaysi do'kon/filial (request.org, request.branch)
-│   ├── permissions.py    @module_required, @reports_required — kim qaysi bo'limga kira oladi
-│   ├── services.py       do'kon / filial yaratish, platforma standartlarini qo'llash
-│   ├── platform.py       Platforma paneli (/platform/) — siz uchun
-│   ├── views.py          bosh sahifa, xodimlar, sozlamalar, /health/
-│   ├── crud.py           umumiy "ro'yxat + forma + o'chirish" (takrorlanmaslik uchun)
-│   ├── excel.py          Excel o'qish/yozish (hamma modul ishlatadi)
-│   └── i18n.py           UZ / RU / EN lug'at
-│
-├── inventory/         📦 OMBOR: mahsulot, kategoriya, birlik, qoldiq, partiya (muddat), ko'chirish, inventarizatsiya
-├── purchasing/        🚚 XARID: yetkazib beruvchi, xarid hujjati → omborga kirim, qarz to'lash
-├── sales/             🛒 SAVDO: kassa (POS), chek, qaytarish, mijoz, nasiya, hisobotlar
-├── finance/           💰 MOLIYA: kassalar (4 to'lov turi bo'yicha balans), tranzaksiyalar
-│
-├── templates/         🖥  FRONTEND: HTML sahifalar (modul nomi bilan papkalar)
-├── static/            🎨 FRONTEND: css/app.css, js/pos.js (kassa), js/live.js (jonli), js/doc.js
-│
-├── infra/             ☁  AWS: Terraform (main.tf, variables.tf, outputs.tf, user_data)
-├── .github/workflows/ 🔁 CI/CD
-├── Dockerfile         📦 image; docker-compose.yml — AWS ni lokal taqlid qilish (2 server + LB + DB)
-└── docs/              📖 shu hujjat
-```
+Bitta nom bilan: **qatlamli modulli monolit** (Layered Modular Monolith), **Client-Server** modelida, Django'ning
+**MVC (MVT)** andozasi bilan, **DDD** g'oyalari asosida modullarga bo'lingan; bulutda **3-tier** bo'lib joylashgan.
 
-### Har bir modul ichida bir xil tartib
+| Arxitektura turi | Ishlatildimi | Loyihada qanday |
+|---|---|---|
+| **Client-Server** | ✅ | Brauzer (mijoz) → Django server. Kassir, do'kon egasi, platforma egasi — hammasi brauzerdan |
+| **Qatlamli (Layered / N-Tier)** | ✅ asosiy | Kodda: Taqdimot (shablon, JS) → View → **Service / Selector** → Model. Bulutda: ALB → EC2 → RDS va S3 (3-tier) |
+| **MVC** | ✅ (Django MVT) | Model = `models.py`, Controller = `views/`, View = `templates/` |
+| **Monolit (modulli)** | ✅ | Bitta ilova, bitta Docker image, bitta deploy; ichida 5 ta alohida modul |
+| **DDD** | ✅ yengil shakli | Har modul — bitta biznes sohasi (bounded context): Savdo, Ombor, Xarid, Moliya. Nomlar biznes tilida (`Account` = kassa, `StockLot` = partiya) |
+| Mikroservislar | ❌ | 1-sabab |
+| Hodisalarga asoslangan (Event-Driven) | ❌ | 4-sabab |
+| Serversiz (Serverless) | ❌ | 5-sabab |
+| MVVM | ❌ | Bu mobil / desktop / SPA frontend andozasi; bizda sahifalarni server yaratadi (6-sabab) |
 
-Biror modulni ochsangiz, fayllar doim bir xil rolni bajaradi:
+**Nega aynan shu:**
+1. **Monolit, mikroservis emas.** Bitta savdo bir vaqtda uchta narsani o'zgartiradi: ombor qoldig'ini, kassadagi
+   pulni va chek raqamini. Monolitda bu bitta `transaction.atomic` — yoki hammasi saqlanadi, yoki hech biri.
+   Mikroservislarda bu uch xil baza va "Saga" kerak bo'lardi: qimmat, sekin va xatoga moyil. Loyiha hajmi
+   mikroservisni oqlamaydi. Modullar aniq ajratilgani uchun keyin kerak bo'lsa ajratish oson.
+2. **Qatlamli + Service qatlami.** Biznes qoidalari (pul manfiyga tushmaydi, qoldiq yetmasa sotilmaydi) faqat
+   `services.py` da. POS sahifasi, Excel import va API bitta funksiyani chaqiradi: qoida takrorlanmaydi,
+   testlar shu qatlamni tekshiradi.
+3. **DDD g'oyalari, lekin to'liq DDD emas.** Modullar biznes sohalari bo'yicha bo'lingan va bir-biriga faqat
+   servis / selector funksiyalari orqali murojaat qiladi. Repository, aggregate klasslari kabi og'ir qismlar
+   qo'shilmadi: Django ORM bu ishni o'zi bajaradi, ular faqat murakkablik qo'shardi.
+4. **Event-driven emas.** Do'konda "darhol va aniq" muhim: sotuv tugashi bilan qoldiq va kassa to'g'ri bo'lishi
+   kerak. Navbat (queue) orqali kechikib yangilash xatoga olib keladi. Jonli yangilanish uchun oddiy so'rov
+   (`live.js`, 15 soniya) yetarli.
+5. **Serverless emas.** POS ish kuni davomida to'xtovsiz ishlaydi; Lambda'da "sovuq start" va baza ulanishlari
+   muammo bo'ladi. EC2 + Auto Scaling barqaror va PDF talabiga (EC2) mos.
+6. **Server tomonida render (SSR), alohida SPA emas.** Bitta image, bitta deploy; JS faqat kerakli joyda
+   (POS oyna). Frontend va backend bitta qatlamli tizimda qoladi.
+
+---
+
+## 4. Kod xaritasi — qaysi papka va fayl nima qiladi
+
+### Har modulda bir xil tartib
+
+Qaysi modulni ochmang, fayl nomi uning vazifasini aytadi:
 
 | Fayl | Qatlam | Qoidasi |
 |---|---|---|
-| `urls.py` | Marshrut | manzil → view |
-| `views.py` | **Yupqa** qatlam | so'rovni o'qiydi, servisni chaqiradi, shablonni qaytaradi. Biznes qoidasi yo'q |
-| `forms.py` | Kiritish | ma'lumotni tekshirish |
-| `services.py` | **Biznes qoidalari** | pul, qoldiq, raqamlash faqat shu yerda o'zgaradi (`transaction.atomic`) |
+| `urls.py` | Marshrut | manzil → view funksiyasi |
+| `views/` | **HTTP qatlami** (yupqa) | so'rovni o'qiydi, servis / selector chaqiradi, sahifa qaytaradi. Biznes qoidasi yo'q. Har ekran guruhi alohida faylda |
+| `forms.py` | Kiritish | foydalanuvchi kiritgan ma'lumotni tekshirish |
+| `services.py` | **Biznes qoidalari (yozish)** | pul, qoldiq, raqamlash faqat shu yerda o'zgaradi (`transaction.atomic` + `select_for_update`) |
+| `selectors.py` | **O'qish (hisob-kitob)** | hisobot, kassa qoldig'i, ogohlantirishlar — faqat o'qiydi, hech narsani o'zgartirmaydi |
 | `models.py` | Ma'lumot | jadvallar; har jadvalda `organization` — do'konlar bir-birini ko'rmaydi |
-| `tests.py` | Tekshiruv | servislar, ruxsatlar, izolyatsiya |
+| `tests.py` | Tekshiruv | 112 ta test |
 
-### So'rov yo'li (misol: kassada sotish)
+Qoida: **view → service (yozish) yoki selector (o'qish) → model**. Modullar bir-birining jadvaliga to'g'ridan-to'g'ri
+yozmaydi, faqat servis orqali (masalan, `sales` → `inventory.services.change_stock()`).
+
+### Papkalar
 
 ```
-Brauzer: pos.js  ──POST /pos/api/checkout/──►  sales/urls.py
-   ──► core/middleware.py      (kim? qaysi do'kon, qaysi filial, qaysi til?)
-   ──► core/permissions.py     (kassaga ruxsati bormi?)
-   ──► sales/views.py          (JSON ni o'qiydi)
-   ──► sales/services.py       create_sale()  ┐ bitta tranzaksiya:
-          ├─ inventory/services.py  change_stock()  — qoldiq kamayadi (FEFO partiya)
-          ├─ finance/services.py    record()        — kassaga pul tushadi
+possystem/
+├── config/                 ⚙  settings.py (hamma qiymat environment'dan), urls.py (modullarni ulaydi)
+│
+├── core/                   🧱 POYDEVOR: do'kon, filial, xodim, ruxsat, platforma
+│   ├── models.py              Organization, Branch, User (+ruxsatlar), PlatformSettings, DefaultItem
+│   ├── services.py            do'kon / filial yaratish, standartlarni qo'llash
+│   ├── middleware.py          har so'rovda: til, do'kon, filial (request.org, request.branch)
+│   ├── permissions.py         @module_required, @reports_required
+│   ├── views/
+│   │   ├── system.py          /health/ (load balancer tekshiruvi), til va filial almashtirish
+│   │   ├── dashboard.py       bosh sahifa
+│   │   ├── staff.py           xodimlar
+│   │   ├── shop_settings.py   tashkilot, filiallar, kassalar, qaytarish sabablari
+│   │   └── platform.py        platforma egasi paneli
+│   ├── urls.py
+│   └── crud.py · excel.py · i18n.py   umumiy vositalar: ro'yxat/forma, Excel, UZ/RU/EN lug'at
+│
+├── sales/                  🛒 SAVDO
+│   ├── services.py            create_sale(), create_return(), pay_debt()
+│   ├── selectors.py           hisobot: foyda, top mahsulotlar, xodimlar; Excel varaqlari
+│   └── views/                 pos.py (POS oyna + API) · history.py (savdolar, chek) · customers.py · reports.py
+│
+├── inventory/              📦 OMBOR
+│   ├── services.py            change_stock() (FEFO partiyalar), ko'chirish, inventarizatsiya
+│   ├── selectors.py           kam qolgan va muddati yaqin mahsulotlar
+│   ├── excel_io.py            mahsulot / inventarizatsiya Excel'ini o'qish
+│   └── views/                 products.py · stock.py · transfers.py · counts.py · excel.py
+│
+├── purchasing/             🚚 XARID: services.py (qabul qilish, to'lash), selectors.py (qarz), views.py
+│
+├── finance/                💰 MOLIYA — PULNING YAGONA MANBAI
+│   ├── services.py            record() — kassa balansini o'zgartiradigan YAGONA joy; kirim/chiqim; ko'chirish
+│   ├── selectors.py           kassa qoldig'i, davr bo'yicha kirdi/chiqdi (Bosh sahifa, Hisobot, Moliya shundan oladi)
+│   └── views.py
+│
+├── templates/  static/     🖥  FRONTEND: HTML (modul nomli papkalar), app.css, pos.js, live.js, ui.js
+├── infra/                  ☁  AWS: Terraform (main.tf, variables.tf, outputs.tf, user_data)
+├── .github/workflows/      🔁 CI/CD
+├── Dockerfile · docker-compose.yml   📦 image va kompyuterda ishlatish
+└── docs/                   📖 shu hujjat
+```
+
+### So'rov yo'li (misol: POS oynada sotish)
+
+```
+Brauzer: static/js/pos.js ──POST /pos/api/checkout/──► sales/urls.py
+   ──► core/middleware.py        kim? qaysi do'kon, filial, til?
+   ──► core/permissions.py       POS oynaga ruxsati bormi?
+   ──► sales/views/pos.py        api_checkout(): JSON'ni o'qiydi, servisni chaqiradi
+   ──► sales/services.py         create_sale()  ┐ bitta tranzaksiya:
+          ├─ inventory/services.py  change_stock()  — qoldiq kamayadi (muddati yaqin partiya birinchi)
+          ├─ finance/services.py    record()        — faol kassaga pul tushadi
           └─ chek raqami (do'kon bo'yicha ketma-ket) ┘ biror qadam xato bo'lsa — hammasi bekor
-   ──► PostgreSQL (lokal) / RDS (AWS)
+   ──► PostgreSQL (kompyuterda Docker, AWS'da RDS)
    ◄── JSON: chek raqami → pos.js chekni ko'rsatadi
 ```
 
@@ -157,7 +224,7 @@ Brauzer: pos.js  ──POST /pos/api/checkout/──►  sales/urls.py
 
 ---
 
-## 4. Kompyuterda ishlatish (Docker)
+## 5. Kompyuterda ishlatish (Docker)
 
 Kundalik ish AWS'dagi bilan bir xil Docker image'da ishlaydi: alohida Docker project **`possystem`**
 (boshqa loyihalarga, masalan penaura'ga, aralashmaydi):
@@ -175,7 +242,7 @@ Yoki ish stolidagi **Sotx** yorlig'i (`scripts/start-sotx.ps1`).
 
 ---
 
-## 5. Deploy qadamlari
+## 6. Deploy qadamlari
 
 **0. Kerakli dasturlar:** [AWS CLI](https://aws.amazon.com/cli/), [Terraform](https://developer.hashicorp.com/terraform/install), Docker Desktop, Git.
 
@@ -224,10 +291,12 @@ Kuchli parol qo'ying (lokal `admin/admin` faqat sinov uchun edi). So'ng `terrafo
 
 ### Xarajat va tozalash
 ALB, RDS (db.t3.micro), 2×t3.micro — pullik. Himoyadan keyin: `terraform destroy` (hammasi o'chadi, ma'lumot ham).
+Xarajatni kamaytirish kerak bo'lsa (PDF 7-band): `terraform apply -var="asg_min=1"` — bitta server bilan ishlaydi,
+yuk oshsa Auto Scaling baribir qo'shadi. Ikki server (standart) — bitta Availability Zone ishdan chiqsa ham sayt ishlashi uchun.
 
 ---
 
-## 6. Himoya uchun dalillar (PDF talablari)
+## 7. Himoya uchun dalillar (PDF talablari)
 - **Public manzil:** `terraform output app_url`
 - **DB ulanishi:** `<manzil>/health/` → `{"status": "ok"}` (bazaga `SELECT 1`)
 - **S3:** Hisobotlar → "Excel yuklab olish" → bucket dagi `exports/`; mahsulot rasmi → `products/`
@@ -235,4 +304,4 @@ ALB, RDS (db.t3.micro), 2×t3.micro — pullik. Himoyadan keyin: `terraform dest
 - **Monitoring:** CloudWatch → Log groups `/possystem/app`, metrikalar, alarmlar
 - **Auto scaling:** ASG → Activity tab; yuk berish: `hey -z 2m -c 50 http://<alb>/health/`
 - **CI/CD:** GitHub → Actions tab (lint → test → deploy)
-- **Clean code:** `ruff check .` (CI darvozasi), servis qatlami, yupqa view'lar, 110 ta test
+- **Clean code:** `ruff check .` (CI darvozasi), servis qatlami, yupqa view'lar, 112 ta test

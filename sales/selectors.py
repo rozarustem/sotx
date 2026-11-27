@@ -8,10 +8,15 @@ from django.db.models.functions import TruncDate
 from django.utils import timezone
 
 from core.excel import Sheet
+from finance.models import METHODS
+from finance.selectors import CashFlow
 
 from .models import Sale, SaleItem, SaleReturn
 
 ZERO = Decimal("0")
+KIND_LABELS = {"sale": "Savdo", "debt_payment": "Qarz to'lovi", "income": "Kirim", "move": "Ko'chirish",
+               "refund": "Qaytarish", "purchase": "Xarid", "supplier_payment": "Yetkazib beruvchiga",
+               "expense": "Chiqim"}
 
 
 @dataclass
@@ -104,14 +109,22 @@ def build_report(flt: ReportFilter) -> Report:
     return report
 
 
-def report_sheets(flt: ReportFilter, report: Report) -> list[Sheet]:
-    """The Excel version of the report: summary, every sale, products, days and employees."""
-    summary = Sheet("Xulosa", ["Ko'rsatkich", "Qiymat"], [
-        ["Davr", f"{flt.start:%d.%m.%Y} - {flt.end:%d.%m.%Y}"], ["Tushum", report.revenue], ["Foyda", report.profit],
-        ["Sotuvlar soni", report.sales_count], ["O'rtacha chek", report.avg_check.quantize(Decimal("1"))],
-        ["Qaytarish", report.refunds], ["Chegirma", report.discount], ["Naqd", report.methods["cash"]],
-        ["Terminal", report.methods["card"]], ["Pul o'tkazish", report.methods["transfer"]],
-        ["Nasiya", report.methods["debt"]]], widths=(22, 26))
+def report_sheets(flt: ReportFilter, report: Report, flow: CashFlow | None) -> list[Sheet]:
+    """The Excel version of the report: summary, the till, every sale, products, days and employees."""
+    rows = [["Davr", f"{flt.start:%d.%m.%Y} - {flt.end:%d.%m.%Y}"]]
+    sheets = []
+    if flow is not None:  # not for a cashier who may only see own sales
+        rows += [["Kassa: davr boshida", flow.opening_total], ["Kassa: kirdi", flow.in_total],
+                 ["Kassa: chiqdi", flow.out_total], ["Kassa: davr oxirida", flow.closing_total]]
+        till_rows = [["Davr boshida", *[flow.opening[m] for m in METHODS], flow.opening_total]]
+        till_rows += [[KIND_LABELS.get(kind, kind), *[values[m] for m in METHODS], total]
+                      for kind, values, total in flow.rows]
+        till_rows.append(["Davr oxirida", *[flow.closing[m] for m in METHODS], flow.closing_total])
+        sheets.append(Sheet("Kassa", ["Harakat", "Naqd", "Terminal", "Pul o'tkazish", "Jami"], till_rows,
+                            widths=(26, 14, 14, 14, 14)))
+    rows += [["Foyda (savdodan)", report.profit], ["Sotuvlar soni", report.sales_count],
+             ["O'rtacha chek", report.avg_check.quantize(Decimal("1"))]]
+    summary = Sheet("Xulosa", ["Ko'rsatkich", "Qiymat"], rows, widths=(24, 26))
     sales = ([s.number, timezone.localtime(s.created_at).replace(tzinfo=None), s.branch.name,
               s.cashier.display_name if s.cashier else "", s.customer.name if s.customer else "", s.subtotal,
               s.discount, s.total, s.paid_cash, s.paid_card, s.paid_transfer, s.debt_amount]
@@ -128,31 +141,10 @@ def report_sheets(flt: ReportFilter, report: Report) -> list[Sheet]:
 
     staff = Sheet("Xodimlar", ["Xodim", "Sotuvlar soni", "Summa"],
                   ([employee(r), r["count"], r["amount"]] for r in report.by_cashier), widths=(24, 14, 14))
-    return [summary, sales_sheet, products, days, staff]
+    return [summary, *sheets, sales_sheet, products, days, staff]
 
 
-PERIODS = ("today", "week", "month", "all")
-PERIOD_CHOICES = [("today", "today"), ("week", "this_week"), ("month", "this_month"), ("all", "all_time")]
-
-
-def period_totals(*, organization_id: int, span: str, branch_id: int | None = None,
-                  cashier_id: int | None = None) -> dict:
-    """Sales totals for the summary cards. span: today / week / month / all (all time, the default)."""
-    sales = Sale.objects.filter(organization_id=organization_id)
-    if branch_id:
-        sales = sales.filter(branch_id=branch_id)
-    if cashier_id:
-        sales = sales.filter(cashier_id=cashier_id)
-    if span != "all":
-        lo, hi = _bounds(*period(span, None, None))
-        sales = sales.filter(created_at__gte=lo, created_at__lt=hi)
-    agg = sales.aggregate(total=Sum("total"), count=Count("id"), cash=Sum("paid_cash"), card=Sum("paid_card"),
-                          transfer=Sum("paid_transfer"), debt=Sum("debt_amount"))
-    refunds = SaleReturn.objects.filter(sale__in=sales.values("pk")).aggregate(v=Sum("refund_amount"))["v"]
-    totals = {k: v or ZERO for k, v in agg.items()}
-    totals["refunds"] = refunds or ZERO
-    return totals
-
-
-def selected_period(raw: str | None) -> str:
-    return raw if raw in PERIODS else "all"
+def recent_sales(organization_id: int, branch_id: int | None, limit: int = 8):
+    """The latest receipts of a branch, newest first."""
+    return (Sale.objects.filter(organization_id=organization_id, branch_id=branch_id)
+            .select_related("cashier", "customer")[:limit])

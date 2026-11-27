@@ -16,13 +16,15 @@ Loyiha turi: **TPS / ERP** (Bulutli texnologiyalar fani).
 | `core/` | Poydevor: do'kon, filial, xodim, ruxsatlar, platforma paneli, Excel, tarjimalar |
 | `inventory/` | Ombor: mahsulotlar, qoldiq, partiyalar, ko'chirish, inventarizatsiya |
 | `purchasing/` | Xarid: yetkazib beruvchilar, xarid hujjatlari |
-| `sales/` | Kassa (POS), cheklar, qaytarish, mijozlar, nasiya, hisobotlar |
+| `sales/` | POS oyna, cheklar, qaytarish, mijozlar, nasiya, hisobotlar |
 | `finance/` | Kassalar balansi va tranzaksiyalar |
 | `templates/`, `static/` | Frontend: HTML, CSS, JS |
 | `infra/` | AWS infratuzilmasi (Terraform) |
 | `.github/workflows/` | CI/CD |
 
-Har modulda bir xil tartib: `urls.py` → `views.py` (yupqa) → `services.py` (biznes qoidalari) → `models.py`.
+Har modulda bir xil tartib: `urls.py` → `views/` (HTTP, yupqa) → `services.py` (yozish: biznes qoidalari)
+yoki `selectors.py` (o'qish: hisob-kitob) → `models.py`. Arxitektura turi va nega tanlangani:
+[docs/ARCHITECTURE.md, 3-bo'lim](docs/ARCHITECTURE.md#3-qaysi-arxitektura-tanlangan-va-nega).
 
 ## Modullar (chap menyu)
 
@@ -76,7 +78,7 @@ copy .env.example .env        # DB_PASSWORD, SECRET_KEY
 .\venv\Scripts\ruff check .
 .\venv\Scripts\python manage.py test
 ```
-110 ta test: servislar (pul, qoldiq, raqamlash), ruxsatlar, do'konlar izolyatsiyasi, Excel, har sahifa ochilishi,
+112 ta test: servislar (pul, qoldiq, raqamlash), ruxsatlar, do'konlar izolyatsiyasi, Excel, har sahifa ochilishi,
 tarjimalar to'liqligi. CI har push da shularni PostgreSQL da ishga tushiradi.
 
 ## Bulut talablari

@@ -20,10 +20,10 @@ from django.views.decorators.http import require_POST
 from inventory.models import Product, Warehouse
 from sales.models import Customer, Sale
 
-from .forms_admin import PlatformSettingsForm, ShopCreateForm, ShopEditForm
-from .i18n import translate
-from .models import Branch, DefaultItem, Organization, PlatformSettings, User
-from .services import apply_defaults, register_organization
+from ..forms_admin import PlatformSettingsForm, ShopCreateForm, ShopEditForm
+from ..i18n import translate
+from ..models import Branch, DefaultItem, Organization, PlatformSettings, User
+from ..services import apply_defaults, register_organization
 
 
 def platform_owner_required(view):

@@ -1,7 +1,6 @@
 {% load pos_tags %}{% if obj.debt > 0 %}
 <form method="post" action="{% url 'supplier_pay' obj.pk %}" class="inline" style="display:inline-flex">{% csrf_token %}
   <input type="number" name="amount" min="1" max="{{ obj.debt|qty }}" step="any" placeholder="{% t 'amount' %}" class="w-sm" required>
-  <select name="account">{% for a in accounts %}<option value="{{ a.pk }}">{{ a.name }}</option>{% endfor %}</select>
   <select name="method"><option value="cash">{% t 'cash' %}</option><option value="card">{% t 'card' %}</option><option value="transfer">{% t 'transfer' %}</option></select>
-  <button class="btn sm">{% t 'pay' %}</button>
+  <button class="btn sm" title="{% t 'pay_from' %}: {{ register.name|default:'—' }}">{% t 'pay' %}</button>
 </form>{% endif %}

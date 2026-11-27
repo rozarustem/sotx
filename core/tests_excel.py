@@ -119,9 +119,10 @@ class CustomerAndReportExcelTests(TestCase):
         sale = create_sale(cashier=self.owner, branch=self.branch, lines=[CartLine(product.pk, Decimal(2))],
                            cash=2000)
         book = read_download(self.client.get(reverse("report_excel"), {"preset": "today"}))
-        self.assertEqual(list(book), ["Xulosa", "Sotuvlar", "Mahsulotlar", "Kunlar", "Xodimlar"])
+        self.assertEqual(list(book), ["Xulosa", "Kassa", "Sotuvlar", "Mahsulotlar", "Kunlar", "Xodimlar"])
         self.assertEqual(book["Sotuvlar"][1][0], sale.number)
-        self.assertIn(("Tushum", 2000), book["Xulosa"])
+        self.assertEqual(book["Kassa"][-1][0], "Davr oxirida")
+        self.assertEqual(book["Kassa"][-1][-1], 2000)  # the till after the sale
 
 
 class UnitAliasAndDateTests(TestCase):

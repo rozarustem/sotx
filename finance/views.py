@@ -12,7 +12,7 @@ from core.i18n import translate
 from core.permissions import module_required
 from core.templatetags.pos_tags import money
 
-from . import services
+from . import selectors, services
 from .forms import AccountForm, CashForm, MoveForm
 from .models import METHODS, Account, Transaction
 
@@ -48,8 +48,8 @@ def finance(request: HttpRequest) -> HttpResponse:
         except ValueError:
             pass
     sums = txs.aggregate(income=Sum("amount", filter=Q(amount__gt=0)), expense=Sum("amount", filter=Q(amount__lt=0)))
-    balances = branch_accounts.aggregate(**{method: Sum(f"balance_{method}") for method in METHODS})
-    method_totals = [(method, balances[method] or 0) for method in METHODS]
+    till = selectors.balances(request.org.pk, request.branch.pk if request.branch else None)
+    method_totals = [(method, till[method]) for method in METHODS]
     return render(request, "finance/index.html", {
         "accounts": branch_accounts, "all_accounts": accounts, "transactions": txs[:300], "sums": sums,
         "method_totals": method_totals, "kinds": Transaction.Kind.values, "methods": METHODS, "f": get,
