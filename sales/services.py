@@ -31,6 +31,44 @@ def _money(value) -> Decimal:
     return Decimal(value).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
+@dataclass(frozen=True)
+class Payment:
+    """How a total is paid: cash is capped at what is due (the rest is change), the unpaid rest is debt."""
+    total: Decimal
+    cash: Decimal
+    card: Decimal
+    transfer: Decimal
+    cash_received: Decimal
+    change: Decimal
+    debt: Decimal
+
+
+def split_payment(subtotal: Decimal, *, discount=0, cash=0, card=0, transfer=0) -> Payment:
+    discount, cash, card, transfer = (_money(v) for v in (discount, cash, card, transfer))
+    if min(discount, cash, card, transfer) < 0 or discount > subtotal:
+        raise BusinessError("pay_mismatch")
+    total = subtotal - discount
+    if card + transfer > total:  # non-cash payments are charged exactly, they never give change
+        raise BusinessError("pay_mismatch")
+    paid_cash = min(cash, total - card - transfer)
+    return Payment(total=total, cash=paid_cash, card=card, transfer=transfer, cash_received=cash,
+                   change=cash - paid_cash, debt=total - paid_cash - card - transfer)
+
+
+def _cart_products(lines: list[CartLine], organization_id: int) -> tuple[dict[int, Decimal], dict[int, Product]]:
+    """Merge repeated lines into {product id: quantity} and load the products; every one must be sellable."""
+    wanted: dict[int, Decimal] = {}
+    for line in lines:
+        if line.quantity <= 0:
+            raise BusinessError("empty_cart")
+        wanted[line.product_id] = wanted.get(line.product_id, ZERO) + line.quantity
+    products = {p.pk: p for p in Product.objects.filter(pk__in=wanted, organization_id=organization_id,
+                                                         is_active=True)}
+    if not wanted or len(products) != len(wanted):
+        raise BusinessError("empty_cart")
+    return wanted, products
+
+
 @transaction.atomic
 def create_sale(*, cashier, branch: Branch, lines: list[CartLine], discount=0, cash=0, card=0,
                 transfer=0, customer_id: int | None = None) -> Sale:
@@ -38,38 +76,17 @@ def create_sale(*, cashier, branch: Branch, lines: list[CartLine], discount=0, c
     cash above the amount due is returned as change."""
     if not lines:
         raise BusinessError("empty_cart")
-    discount, cash, card, transfer = (_money(v) for v in (discount, cash, card, transfer))
-    if min(discount, cash, card, transfer) < 0:
-        raise BusinessError("pay_mismatch")
     warehouse = branch.default_warehouse
     if warehouse is None:
         raise BusinessError("no_warehouse")
-
-    wanted: dict[int, Decimal] = {}
-    for line in lines:
-        if line.quantity <= 0:
-            raise BusinessError("empty_cart")
-        wanted[line.product_id] = wanted.get(line.product_id, ZERO) + line.quantity
-    products = {p.pk: p for p in Product.objects.filter(pk__in=wanted, organization_id=branch.organization_id,
-                                                         is_active=True)}
-    if len(products) != len(wanted):
-        raise BusinessError("empty_cart")
-
+    wanted, products = _cart_products(lines, branch.organization_id)
     subtotal = _money(sum(products[pid].price * qty for pid, qty in wanted.items()))
-    if discount > subtotal:
-        raise BusinessError("pay_mismatch")
-    total = subtotal - discount
-    if card + transfer > total:  # non-cash payments are charged exactly, they never give change
-        raise BusinessError("pay_mismatch")
-    cash_received = cash
-    cash = min(cash, total - card - transfer)
-    change = cash_received - cash
-    debt = total - cash - card - transfer
+    pay = split_payment(subtotal, discount=discount, cash=cash, card=card, transfer=transfer)
 
     customer = None
     if customer_id:
         customer = Customer.objects.select_for_update().get(pk=customer_id, organization_id=branch.organization_id)
-    if debt > 0 and customer is None:
+    if pay.debt > 0 and customer is None:
         raise BusinessError("debt_needs_customer")
 
     for pid in sorted(wanted):  # fixed lock order prevents deadlocks between concurrent sales
@@ -77,9 +94,9 @@ def create_sale(*, cashier, branch: Branch, lines: list[CartLine], discount=0, c
 
     sale = Sale.objects.create(organization_id=branch.organization_id, number=next_number(branch.organization_id),
                                branch=branch, warehouse=warehouse,
-                               cashier=cashier, customer=customer, subtotal=subtotal, discount=discount,
-                               total=total, paid_cash=cash, paid_card=card, paid_transfer=transfer,
-                               debt_amount=debt, cash_received=cash_received, change=change)
+                               cashier=cashier, customer=customer, subtotal=subtotal, discount=subtotal - pay.total,
+                               total=pay.total, paid_cash=pay.cash, paid_card=pay.card, paid_transfer=pay.transfer,
+                               debt_amount=pay.debt, cash_received=pay.cash_received, change=pay.change)
     ref = f"sale #{sale.number}"
     for pid in sorted(wanted):
         product, qty = products[pid], wanted[pid]
@@ -89,11 +106,11 @@ def create_sale(*, cashier, branch: Branch, lines: list[CartLine], discount=0, c
                                 price=product.price, cost=product.cost)
 
     register = finance.register_for(branch, cashier)  # the till this cashier works at
-    for method, amount in (("cash", cash), ("card", card), ("transfer", transfer)):
+    for method, amount in (("cash", pay.cash), ("card", pay.card), ("transfer", pay.transfer)):
         finance.record(account=register, method=method, amount=amount, kind=Transaction.Kind.SALE,
                        user=cashier, reference=ref)
-    if debt:
-        customer.debt += debt
+    if pay.debt:
+        customer.debt += pay.debt
         customer.save(update_fields=["debt"])
     return sale
 

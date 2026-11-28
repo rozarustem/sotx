@@ -1,0 +1,48 @@
+{% extends 'base.html' %}{% load pos_tags static %}
+{% block page_title %}{% t 'label_design' %}{% endblock %}
+{% block content %}
+{% include 'inventory/_product_tabs.html' %}
+<div class="label-designer" id="labelDesigner" data-save-url="{% url 'label_design' template.pk %}" data-csrf="{{ csrf_token }}"
+     data-barcode-url="{% url 'barcode_image' %}">
+  <div class="bar designer-bar">
+    <span class="inline">
+      <a class="btn" href="{% url 'label_list' %}">← {% t 'labels' %}</a>
+      <input id="ldName" maxlength="80" aria-label="{% t 'name' %}" class="w-md">
+      <label class="inline small">{% t 'label_size' %}
+        <input id="ldWidth" type="number" min="10" max="200" step="0.5" class="w-xs" aria-label="{% t 'label_width' %}"> ×
+        <input id="ldHeight" type="number" min="10" max="200" step="0.5" class="w-xs" aria-label="{% t 'label_height' %}"></label>
+    </span>
+    <span class="inline">
+      <span id="ldStatus" class="muted small"></span>
+      <a class="btn" href="{% url 'label_print' %}?template={{ template.pk }}">🖨 {% t 'print_labels' %}</a>
+      <button class="btn primary" id="ldSave" type="button">{% t 'save' %}</button>
+    </span>
+  </div>
+  <div class="designer-grid">
+    <aside class="card designer-fields">
+      <h3>{% t 'add_field' %}</h3>
+      {% for key, label in fields %}<button type="button" class="btn sm wide" data-add="{{ key }}">+ {{ label }}</button>{% endfor %}
+      <p class="muted small">{% t 'label_hint' %}</p>
+    </aside>
+    <div class="designer-stage card"><div id="ldCanvas" class="label designer-canvas" tabindex="0"></div></div>
+    <aside class="card designer-props" id="ldProps" hidden>
+      <h3 id="ldPropTitle"></h3>
+      <div class="form-grid">
+        <div class="field"><label for="ldX">X, mm</label><input id="ldX" type="number" step="0.5"></div>
+        <div class="field"><label for="ldY">Y, mm</label><input id="ldY" type="number" step="0.5"></div>
+        <div class="field"><label for="ldW">{% t 'label_width' %}, mm</label><input id="ldW" type="number" step="0.5"></div>
+        <div class="field"><label for="ldH">{% t 'label_height' %}, mm</label><input id="ldH" type="number" step="0.5"></div>
+        <div class="field"><label for="ldSize">{% t 'font_size' %}</label><input id="ldSize" type="number" min="4" max="72" step="0.5"></div>
+        <div class="field"><label for="ldAlign">{% t 'align' %}</label>
+          <select id="ldAlign"><option value="left">⇤</option><option value="center">↔</option><option value="right">⇥</option></select></div>
+        <div class="field full" id="ldTextRow"><label for="ldText">{% t 'label_text' %}</label><input id="ldText" maxlength="120"></div>
+        <label class="field check"><input id="ldBold" type="checkbox"> {% t 'bold' %}</label>
+        <label class="field check" id="ldDigitsRow"><input id="ldDigits" type="checkbox"> {% t 'show_digits' %}</label>
+      </div>
+      <div class="form-actions"><button type="button" class="btn danger" id="ldDelete">🗑 {% t 'delete' %}</button></div>
+    </aside>
+  </div>
+</div>
+{{ design|json_script:"labelDesign" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/labels.js' %}?v=1"></script>{% endblock %}

@@ -15,7 +15,7 @@
 | Docker image | ✅ `Dockerfile` (statik fayllar ichida, WhiteNoise bilan) | `Dockerfile` |
 | Infratuzilma kod sifatida | ✅ Terraform: default VPC, ALB, ASG, RDS, S3, IAM, SG, CloudWatch, ECR | `infra/` |
 | CI/CD | ✅ GitHub Actions: lint → test → build → ECR → rolling deploy | `.github/workflows/ci-cd.yml` |
-| Testlar | ✅ 114 ta test (PostgreSQL da) | `*/tests.py` |
+| Testlar | ✅ 155 ta test (PostgreSQL da) | `*/tests*.py` |
 | Sirlar | ✅ kodda yo'q: AWS da SSM Parameter Store, lokalda `.env` (gitga kirmaydi) | `infra/main.tf`, `.gitignore` |
 
 **Siz qilishingiz kerak bo'lganlar** (bularni o'zingiz qilasiz, chunki ular sizning AWS akkauntingiz va pulingiz bilan bog'liq):
@@ -110,7 +110,8 @@ Bitta nom bilan: **qatlamli modulli monolit** (Layered Modular Monolith), **Clie
 | Mikroservislar | ❌ | 1-sabab |
 | Hodisalarga asoslangan (Event-Driven) | ❌ | 4-sabab |
 | Serversiz (Serverless) | ❌ | 5-sabab |
-| MVVM | ❌ | Bu mobil / desktop / SPA frontend andozasi; bizda sahifalarni server yaratadi (6-sabab) |
+| MVVM | ◐ faqat JS vidjetlarida | Butun ilova MVVM emas (6-sabab). Lekin POS oyna (`pos.js`) va etiketka konstruktori (`labels.js`) shu g'oyada: holat (`cart`, `design`) → `render()` ekranni qayta chizadi; DOM'dan ma'lumot o'qilmaydi |
+| TDD (testlar orqali ishlab chiqish) | ✅ usul sifatida | Bu arxitektura emas, ish usuli. Har biznes qoidasi (`services.py`, `selectors.py`) uchun unit test bor; pul qoidasi `split_payment` bazasiz sof funksiya sifatida testlanadi. CI testlar o'tmasa deploy qilmaydi |
 
 **Nega aynan shu:**
 1. **Monolit, mikroservis emas.** Bitta savdo bir vaqtda uchta narsani o'zgartiradi: ombor qoldig'ini, kassadagi
@@ -147,7 +148,7 @@ Qaysi modulni ochmang, fayl nomi uning vazifasini aytadi:
 | `services.py` | **Biznes qoidalari (yozish)** | pul, qoldiq, raqamlash faqat shu yerda o'zgaradi (`transaction.atomic` + `select_for_update`) |
 | `selectors.py` | **O'qish (hisob-kitob)** | hisobot, kassa qoldig'i, ogohlantirishlar — faqat o'qiydi, hech narsani o'zgartirmaydi |
 | `models.py` | Ma'lumot | jadvallar; har jadvalda `organization` — do'konlar bir-birini ko'rmaydi |
-| `tests.py` | Tekshiruv | 114 ta test |
+| `tests*.py` | Tekshiruv | `tests_services.py` / `tests_selectors.py` — servislar uchun unit testlar, `tests.py` — sahifa va ruxsat testlari (jami 155) |
 
 Qoida: **view → service (yozish) yoki selector (o'qish) → model**. Modullar bir-birining jadvaliga to'g'ridan-to'g'ri
 yozmaydi, faqat servis orqali (masalan, `sales` → `inventory.services.change_stock()`).
@@ -170,7 +171,8 @@ possystem/
 │   │   ├── shop_settings.py   tashkilot, filiallar, kassalar, qaytarish sabablari
 │   │   └── platform.py        platforma egasi paneli
 │   ├── urls.py
-│   └── crud.py · excel.py · i18n.py   umumiy vositalar: ro'yxat/forma, Excel, UZ/RU/EN lug'at
+│   └── crud.py · excel.py · i18n.py · barcodes.py   umumiy vositalar: ro'yxat/forma, Excel, UZ/RU/EN lug'at,
+│                                      shtrix-kod chizish (EAN-13, Code 128) va ichki kodlar
 │
 ├── sales/                  🛒 SAVDO
 │   ├── services.py            create_sale(), create_return(), pay_debt()
@@ -179,9 +181,10 @@ possystem/
 │
 ├── inventory/              📦 OMBOR
 │   ├── services.py            change_stock() (FEFO partiyalar), ko'chirish, inventarizatsiya
-│   ├── selectors.py           kam qolgan va muddati yaqin mahsulotlar
+│   ├── selectors.py           kam qolgan va muddati yaqin mahsulotlar, etiketka namunasi
 │   ├── excel_io.py            mahsulot / inventarizatsiya Excel'ini o'qish
-│   └── views/                 products.py · stock.py · transfers.py · counts.py · excel.py
+│   ├── labels.py              etiketka maydonlari, tayyor shablonlar, dizaynni tekshirish
+│   └── views/                 products.py · stock.py · transfers.py · counts.py · excel.py · labels.py
 │
 ├── purchasing/             🚚 XARID: services.py (qabul qilish, to'lash), selectors.py (qarz), views.py
 │
@@ -313,4 +316,4 @@ yuk oshsa Auto Scaling baribir qo'shadi. Ikki server (standart) — bitta Availa
 - **Monitoring:** CloudWatch → Log groups `/possystem/app`, metrikalar, alarmlar
 - **Auto scaling:** ASG → Activity tab; yuk berish: `hey -z 2m -c 50 http://<alb>/health/`
 - **CI/CD:** GitHub → Actions tab (lint → test → deploy)
-- **Clean code:** `ruff check .` (CI darvozasi), servis qatlami, yupqa view'lar, 114 ta test
+- **Clean code:** `ruff check .` (CI darvozasi), servis qatlami, yupqa view'lar, 155 ta test; murakkablik chegarasi (`ruff --select C901`) ≤ 10

@@ -42,6 +42,13 @@ def products_with_stock(request, warehouses=None):
                       nearest_expiry=Subquery(expiry_sq)))
 
 
+STATUS_FILTERS = {  # the 🔴 / 🟡 / 🟢 filter
+    "out": {"stock__lte": 0},
+    "low": {"stock__gt": 0, "stock__lte": F("min_stock")},
+    "ok": {"stock__gt": F("min_stock")},
+}
+
+
 def apply_stock_filters(request, products):
     today = timezone.localdate()
     get = request.GET
@@ -49,13 +56,7 @@ def apply_stock_filters(request, products):
         products = products.filter(Q(name__icontains=query) | Q(barcode__icontains=query) | Q(sku__icontains=query))
     if category := get.get("category"):
         products = products.filter(category_id=category)
-    status = get.get("status")
-    if status == "out":
-        products = products.filter(stock__lte=0)
-    elif status == "low":
-        products = products.filter(stock__gt=0, stock__lte=F("min_stock"))
-    elif status == "ok":
-        products = products.filter(stock__gt=F("min_stock"))
+    products = products.filter(**STATUS_FILTERS.get(get.get("status"), {}))
     expiry = get.get("expiry")
     if expiry == "expired":
         products = products.filter(nearest_expiry__lt=today)

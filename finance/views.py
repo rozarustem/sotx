@@ -1,7 +1,5 @@
-from datetime import date
 
 from django.contrib import messages
-from django.db.models import Q, Sum
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
@@ -23,31 +21,9 @@ CASH_DIALOGS = [("in", "incomeDialog", "kind_income"), ("out", "expenseDialog", 
 def finance(request: HttpRequest) -> HttpResponse:
     accounts = Account.objects.filter(organization=request.org, is_active=True).select_related("branch")
     branch_accounts = accounts.filter(branch=request.branch) if request.branch else accounts
-    txs = Transaction.objects.filter(organization=request.org).select_related("account__branch", "user")
     get = request.GET
-    query = get.get("q", "").strip()
-    if query:
-        txs = txs.filter(Q(note__icontains=query) | Q(reference__icontains=query) | Q(account__name__icontains=query)
-                         | Q(user__first_name__icontains=query) | Q(user__username__icontains=query))
-    if get.get("method") in METHODS:
-        txs = txs.filter(method=get["method"])
-    if get.get("account"):
-        txs = txs.filter(account_id=get["account"])
-    elif request.branch and get.get("scope") != "all":
-        txs = txs.filter(account__branch=request.branch)
-    if get.get("kind") in Transaction.Kind.values:
-        txs = txs.filter(kind=get["kind"])
-    if get.get("flow") == "in":
-        txs = txs.filter(amount__gt=0)
-    elif get.get("flow") == "out":
-        txs = txs.filter(amount__lt=0)
-    for key, lookup in (("from", "created_at__date__gte"), ("to", "created_at__date__lte")):
-        try:
-            if get.get(key):
-                txs = txs.filter(**{lookup: date.fromisoformat(get[key])})
-        except ValueError:
-            pass
-    sums = txs.aggregate(income=Sum("amount", filter=Q(amount__gt=0)), expense=Sum("amount", filter=Q(amount__lt=0)))
+    txs = selectors.search_transactions(request.org.pk, get, branch_id=request.branch.pk if request.branch else None)
+    sums = selectors.income_expense(txs)
     till = selectors.balances(request.org.pk, request.branch.pk if request.branch else None)
     method_totals = [(method, till[method]) for method in METHODS]
     return render(request, "finance/index.html", {

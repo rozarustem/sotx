@@ -1,0 +1,34 @@
+{% extends 'base.html' %}{% load pos_tags static %}
+{% block page_title %}{% t 'print_labels' %}{% endblock %}
+{% block content %}
+{% include 'inventory/_product_tabs.html' %}
+{% if not templates %}<p class="note-box">ℹ️ {% t 'no_label_templates' %} <a href="{% url 'label_list' %}">{% t 'labels' %} →</a></p>
+{% else %}
+<form method="get" action="{% url 'label_sheet' %}" target="_blank" id="labelPrint" data-preset="{{ preset_product }}"
+      data-not-found="{% t 'barcode_not_found' %}">
+  <div class="bar">
+    <span class="inline">
+      <select name="template" aria-label="{% t 'labels' %}" required>
+        {% for tpl in templates %}<option value="{{ tpl.pk }}" {% if selected_template == tpl.pk|stringformat:'s' %}selected{% endif %}>{{ tpl }}</option>{% endfor %}
+      </select>
+      <input id="lpScan" placeholder="▥ {% t 'scan_or_search' %}" class="w-md" autocomplete="off" autofocus>
+      <span id="lpMsg" class="muted"></span>
+    </span>
+    <button class="btn primary">🖨 {% t 'print_labels' %}</button>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>{% t 'name' %}</th><th>{% t 'barcode' %}</th><th class="num">{% t 'price' %}</th><th class="num">{% t 'label_count' %}</th></tr></thead>
+    <tbody id="lpRows">
+    {% for p in products %}
+    <tr data-barcode="{{ p.barcode }}" data-name="{{ p.name|lower }} {{ p.barcode }} {{ p.sku|lower }}" data-id="{{ p.pk }}">
+      <td>{{ p.name }}</td>
+      <td>{% if p.barcode %}{{ p.barcode }}{% else %}<span class="badge warn">{% t 'without_barcode' %}</span>{% endif %}</td>
+      <td class="num">{{ p.price|money }}</td>
+      <td class="num"><input type="number" name="q_{{ p.pk }}" min="0" max="500" value="0" class="w-xs" aria-label="{% t 'label_count' %}"></td></tr>
+    {% empty %}<tr><td colspan="4" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/labels.js' %}?v=1"></script>{% endblock %}

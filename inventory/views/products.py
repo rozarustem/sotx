@@ -45,18 +45,25 @@ def api_lookup(request: HttpRequest) -> JsonResponse:
 
 @module_required("products")
 def product_list(request: HttpRequest) -> HttpResponse:
+    query = request.GET.get("q", "").strip()
+    if query and (found := Product.objects.filter(organization=request.org, barcode=query).first()):
+        return redirect("product_edit", pk=found.pk)  # a scanned barcode opens its product
     products = apply_stock_filters(request, products_with_stock(request))
     if request.GET.get("inactive") != "1":
         products = products.filter(is_active=True)
+    looks_like_code = bool(query) and " " not in query and len(query) >= 4 and any(ch.isdigit() for ch in query)
     context = {"products": products.order_by("name")[:500], "f": request.GET, "today": timezone.localdate(),
-               "categories": Category.objects.filter(organization=request.org)}
+               "categories": Category.objects.filter(organization=request.org),
+               "unknown_code": query if looks_like_code else ""}
     return render(request, "inventory/product_list.html", context)
 
 
 @module_required("products")
 def product_edit(request: HttpRequest, pk: int | None = None) -> HttpResponse:
     product = get_object_or_404(Product, pk=pk, organization=request.org) if pk else None
-    form = ProductForm(request.POST or None, request.FILES or None, instance=product, request=request)
+    initial = {"barcode": request.GET.get("barcode", "")[:64]} if product is None else None
+    form = ProductForm(request.POST or None, request.FILES or None, instance=product, request=request,
+                       initial=initial)
     if request.method == "POST" and form.is_valid():
         # A new product always starts with 0 in stock: quantities come only from a purchase or a stock count.
         saved = form.save(commit=False)

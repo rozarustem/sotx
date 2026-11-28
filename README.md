@@ -34,7 +34,7 @@ yoki `selectors.py` (o'qish: hisob-kitob) → `models.py`. Arxitektura turi va n
 | Kassa | Kartochkali katalog, shtrix-kod, savat; Naqd / Terminal / Pul o'tkazish / Nasiya; qaytarish shu yerning o'zida (sabab → chek → mahsulot → pul qaytarish usuli). Qoldig'i 0 bo'lgan mahsulot sotilmaydi |
 | Xarid | Yetkazib beruvchilar, xarid hujjati → omborga kirim, qisman to'lov, qarz |
 | Ombor | Qoldiqlar, ichki va filiallararo ko'chirish, inventarizatsiya (Excel), omborlar, ko'chirish sabablari |
-| Mahsulotlar | Qo'shish / tahrirlash / Excel import-eksport (qoldiq 0 bilan kiradi — faqat Xarid yoki Inventarizatsiya orqali oshadi), kategoriya, o'lchov birligi, 🔴/🟢 holat, muddat |
+| Mahsulotlar | Qo'shish / tahrirlash / Excel import-eksport (qoldiq 0 bilan kiradi — faqat Xarid yoki Inventarizatsiya orqali oshadi), kategoriya, o'lchov birligi, 🔴/🟢 holat, muddat; **etiketkalar**: o'z dizayningiz (konstruktor), chop etish, ichki shtrix-kod (200… EAN-13) |
 | Moliya | Kassalar (mas'ul xodim bilan), 4 to'lov turi bo'yicha balans, tranzaksiyalar. Kassa manfiyga tushmaydi |
 | Mijozlar | Nasiya qarzlari, to'lov qabul qilish, Excel |
 | Xodimlar | Lavozim, modul bo'yicha ruxsatlar, filialga bog'lash |
@@ -78,7 +78,7 @@ copy .env.example .env        # DB_PASSWORD, SECRET_KEY
 .\venv\Scripts\ruff check .
 .\venv\Scripts\python manage.py test
 ```
-114 ta test: servislar (pul, qoldiq, raqamlash), ruxsatlar, do'konlar izolyatsiyasi, Excel, har sahifa ochilishi,
+155 ta test: servislar uchun unit testlar (pul, qoldiq, raqamlash, litsenziya, etiketka), ruxsatlar, do'konlar izolyatsiyasi, Excel, har sahifa ochilishi,
 tarjimalar to'liqligi. CI har push da shularni PostgreSQL da ishga tushiradi.
 
 ## Bulut talablari

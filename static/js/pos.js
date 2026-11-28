@@ -124,18 +124,42 @@
     timer = setTimeout(() => refresh(e.target.value.trim()), 180);
   });
   // A barcode scanner types the code quickly and presses Enter: one exact hit goes straight to the cart.
-  $("search").addEventListener("keydown", async (e) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
+  async function scanCode(query) {
     clearTimeout(timer);
-    const query = e.target.value.trim();
     if (!query) return;
     const products = await refresh(query);
     if (products.length === 1) {
       addToCart(products[0]);
-      e.target.value = "";
+      $("search").value = "";
       refresh("");
+    } else {
+      $("search").value = query; // several or none: leave the code in the search box
     }
+  }
+  $("search").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    scanCode(e.target.value.trim());
+  });
+
+  // The scanner also works when the cursor is not in the search box (after a click on the cart, etc.):
+  // its keystrokes come much faster than a person types, so a fast burst ending with Enter is a scan.
+  let scanBuffer = "";
+  let scanLast = 0;
+  document.addEventListener("keydown", (e) => {
+    const typingInField = e.target instanceof Element && e.target.matches("input, textarea, select");
+    if (e.target === $("search") || typingInField) return;
+    if (document.querySelector(".modal:not([hidden])") || !$("done").hidden) return;
+    const now = performance.now();
+    if (e.key === "Enter") {
+      if (scanBuffer.length >= 4 && now - scanLast < 100) { e.preventDefault(); scanCode(scanBuffer); }
+      scanBuffer = "";
+      return;
+    }
+    if (e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (now - scanLast > 60) scanBuffer = "";
+    scanBuffer += e.key;
+    scanLast = now;
   });
   $("results").addEventListener("click", (e) => {
     const tile = e.target.closest(".tile");

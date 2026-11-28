@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from .models import METHODS, Account, Transaction
@@ -110,3 +110,45 @@ def daily_closing(*, organization_id: int, days: list[date], branch_id: int | No
         later = txs.filter(created_at__gte=_start_of(day + timedelta(days=1))).aggregate(v=Sum("amount"))["v"]
         result.append(total_now - (later or ZERO))
     return result
+
+
+# ---------- the transaction list on the Finance page ----------
+
+FLOW_FILTERS = {"in": {"amount__gt": 0}, "out": {"amount__lt": 0}}
+DATE_FILTERS = (("from", "created_at__date__gte"), ("to", "created_at__date__lte"))
+
+
+def search_transactions(organization_id: int, params, branch_id: int | None = None):
+    """Transactions matching the page filters (q, method, account, scope, kind, flow, from, to).
+
+    Without an account or scope=all, a branch user sees only the tills of their branch."""
+    txs = Transaction.objects.filter(organization_id=organization_id).select_related("account__branch", "user")
+    if query := params.get("q", "").strip():
+        txs = txs.filter(Q(note__icontains=query) | Q(reference__icontains=query) | Q(account__name__icontains=query)
+                         | Q(user__first_name__icontains=query) | Q(user__username__icontains=query))
+    if params.get("method") in METHODS:
+        txs = txs.filter(method=params["method"])
+    if params.get("account"):
+        txs = txs.filter(account_id=params["account"])
+    elif branch_id and params.get("scope") != "all":
+        txs = txs.filter(account__branch_id=branch_id)
+    if params.get("kind") in Transaction.Kind.values:
+        txs = txs.filter(kind=params["kind"])
+    txs = txs.filter(**FLOW_FILTERS.get(params.get("flow"), {}))
+    return txs.filter(**_date_filters(params))
+
+
+def _date_filters(params) -> dict:
+    """{"from": "2026-01-05"} -> {"created_at__date__gte": date(...)}; wrong dates are ignored."""
+    lookups = {}
+    for key, lookup in DATE_FILTERS:
+        try:
+            if params.get(key):
+                lookups[lookup] = date.fromisoformat(params[key])
+        except ValueError:
+            pass
+    return lookups
+
+
+def income_expense(txs) -> dict:
+    return txs.aggregate(income=Sum("amount", filter=Q(amount__gt=0)), expense=Sum("amount", filter=Q(amount__lt=0)))

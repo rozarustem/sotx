@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import counts, excel, products, stock, transfers
+from .views import counts, excel, labels, products, stock, transfers
 
 product_urls = [
     path("", products.product_list, name="product_list"),
@@ -13,6 +13,14 @@ product_urls = [
     path("import/", excel.product_import, name="product_import"),
     *products.category_crud.urls("categories"),
     *products.unit_crud.urls("units"),
+    path("labels/", labels.label_list, name="label_list"),
+    path("labels/new/", labels.label_new, name="label_new"),
+    path("labels/<int:pk>/", labels.label_design, name="label_design"),
+    path("labels/<int:pk>/delete/", labels.label_delete, name="label_delete"),
+    path("labels/print/", labels.label_print, name="label_print"),
+    path("labels/sheet/", labels.label_sheet, name="label_sheet"),
+    path("barcode.svg", labels.barcode_image, name="barcode_image"),
+    path("barcodes/assign/", labels.assign_barcodes, name="assign_barcodes"),
 ]
 
 warehouse_urls = [

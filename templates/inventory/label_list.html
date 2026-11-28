@@ -1,0 +1,46 @@
+{% extends 'base.html' %}{% load pos_tags static %}
+{% block page_title %}{% t 'labels' %}{% endblock %}
+{% block content %}
+{% include 'inventory/_product_tabs.html' %}
+<div class="bar">
+  <span class="inline">
+    <form method="post" action="{% url 'label_new' %}">{% csrf_token %}<button class="btn primary">⊕ {% t 'new_label' %}</button></form>
+    <details class="dropdown preset-menu">
+      <summary class="btn">▦ {% t 'choose_preset' %}</summary>
+      <div class="dropdown-panel">
+        {% for key, preset in presets.items %}
+        <form method="post" action="{% url 'label_new' %}">{% csrf_token %}<input type="hidden" name="preset" value="{{ key }}">
+          <button class="preset-item">{{ preset.name }}</button></form>
+        {% endfor %}
+      </div>
+    </details>
+  </span>
+  <span class="inline">
+    {% if without_barcode %}
+    <form method="post" action="{% url 'assign_barcodes' %}">{% csrf_token %}
+      <button class="btn" title="200… EAN-13">🏷 {% t 'assign_barcodes' %} ({{ without_barcode }})</button></form>
+    {% endif %}
+    <a class="btn primary" href="{% url 'label_print' %}">🖨 {% t 'print_labels' %}</a>
+  </span>
+</div>
+
+<div class="label-cards">
+  {% for tpl in templates %}
+  <div class="label-card">
+    <a class="label-preview" href="{% url 'label_design' tpl.pk %}" data-fit>
+      {% include 'inventory/_label.html' with width=tpl.width_mm height=tpl.height_mm elements=tpl.elements v=sample %}
+    </a>
+    <div class="label-card-foot">
+      <span><b>{{ tpl.name }}</b><br><small class="muted">{{ tpl.width_mm|qty }}×{{ tpl.height_mm|qty }} mm</small></span>
+      <span class="label-card-tools">
+        <a href="{% url 'label_print' %}?template={{ tpl.pk }}" title="{% t 'print_labels' %}">🖨</a>
+        <a href="{% url 'label_design' tpl.pk %}" title="{% t 'edit' %}">✎</a>
+        <form method="post" action="{% url 'label_delete' tpl.pk %}" onsubmit="return confirm('{% t 'confirm_delete' %}')">{% csrf_token %}
+          <button class="link danger" title="{% t 'delete' %}">🗑</button></form>
+      </span>
+    </div>
+  </div>
+  {% empty %}<p class="note-box">ℹ️ {% t 'no_label_templates' %}</p>{% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/labels.js' %}?v=1"></script>{% endblock %}

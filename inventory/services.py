@@ -10,11 +10,14 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
+from core.barcodes import internal_ean13
 from core.errors import BusinessError
 
+from . import labels
 from .models import (
     InventoryCount,
     InventoryCountItem,
+    LabelTemplate,
     Product,
     Stock,
     StockLot,
@@ -152,6 +155,21 @@ def start_inventory(*, warehouse: Warehouse, user, note: str = "") -> InventoryC
 
 
 @transaction.atomic
+def save_counted(count: InventoryCount, counted: dict[int, Decimal | None]) -> int:
+    """Store counted quantities {item id: value or None}. Negative values are ignored. Returns changed rows."""
+    if count.status != InventoryCount.Status.DRAFT:
+        raise BusinessError("already_done")
+    changed = 0
+    for item in count.items.filter(pk__in=counted):
+        value = counted[item.pk]
+        if value != item.counted and (value is None or value >= 0):
+            item.counted = value
+            item.save(update_fields=["counted"])
+            changed += 1
+    return changed
+
+
+@transaction.atomic
 def apply_inventory(count: InventoryCount, user, reason=None) -> int:
     """Post the differences between counted and current stock. Returns the number of changed lines."""
     count = InventoryCount.objects.select_for_update().get(pk=count.pk)
@@ -170,3 +188,33 @@ def apply_inventory(count: InventoryCount, user, reason=None) -> int:
     count.applied_at = timezone.now()
     count.save(update_fields=["status", "applied_at"])
     return changed
+
+
+@transaction.atomic
+def assign_internal_barcodes(products) -> int:
+    """Give every product without a barcode an in-store EAN-13 (200 + id + check digit). Returns how many."""
+    assigned = 0
+    for product in products.select_for_update().filter(barcode=""):
+        product.barcode = internal_ean13(product.pk)
+        product.save(update_fields=["barcode"])
+        assigned += 1
+    return assigned
+
+
+def create_label_template(organization, *, preset_key: str = "", default_name: str = "") -> LabelTemplate:
+    """A new label design: a copy of a ready-made one (labels.PRESETS) or an empty 58x30 label."""
+    preset = labels.PRESETS.get(preset_key)
+    width, height = labels.clean_size(preset["width"] if preset else 58, preset["height"] if preset else 30)
+    return LabelTemplate.objects.create(
+        organization=organization, name=preset["name"] if preset else default_name, width_mm=width, height_mm=height,
+        elements=labels.clean_elements(preset["elements"], width, height) if preset else [])
+
+
+def save_label_design(template: LabelTemplate, data: dict) -> LabelTemplate:
+    """Store what the designer sent; every value is validated and kept inside the label."""
+    width, height = labels.clean_size(data.get("width"), data.get("height"))
+    template.name = (str(data.get("name") or "").strip() or template.name)[:80]
+    template.width_mm, template.height_mm = width, height
+    template.elements = labels.clean_elements(data.get("elements"), width, height)
+    template.save()
+    return template

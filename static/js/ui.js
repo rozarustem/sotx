@@ -46,3 +46,8 @@
     if (closer) closer.closest("dialog")?.close();
   });
 })();
+
+/* Barcode fields (data-scan-field): a scanner types the code and presses Enter - keep the form open. */
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && event.target.matches && event.target.matches("[data-scan-field]")) event.preventDefault();
+});

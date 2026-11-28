@@ -3,7 +3,12 @@
 All starter values come from the database (PlatformSettings + DefaultItem), edited by the platform
 owner in the panel - nothing about a new shop is hard-coded here.
 """
+import secrets
+from datetime import timedelta
+
+from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
+from django.utils import timezone
 
 from finance.services import create_default_register
 from inventory.models import Category, MovementReason, Unit, Warehouse
@@ -50,3 +55,39 @@ def register_organization(*, org_name: str, username: str, password: str, first_
     apply_defaults(org)
     return User.objects.create_user(username=username, password=password, first_name=first_name, phone=phone,
                                     organization=org, role=User.Role.OWNER, language=language)
+
+
+# ---------- licence and logins (platform owner panel) ----------
+
+def extend_licence(shop: Organization, days: int) -> Organization:
+    """Add days from today or from the current end date, whichever is later."""
+    today = timezone.localdate()
+    shop.paid_until = max(shop.paid_until or today, today) + timedelta(days=days)
+    shop.save(update_fields=["paid_until"])
+    return shop
+
+
+def toggle_shop(shop: Organization) -> Organization:
+    """Block an active shop or unblock a blocked one."""
+    shop.is_active = not shop.is_active
+    shop.save(update_fields=["is_active"])
+    return shop
+
+
+def generate_password(length: int = 10) -> str:
+    """Easy to dictate over the phone: no look-alike characters (0/O, 1/l/I)."""
+    alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"
+    return "".join(secrets.choice(alphabet) for _ in range(length))
+
+
+def reset_password(user: User, password: str = "") -> str:
+    """Give a user a new password (typed, or generated when empty) and return it.
+
+    Raises django ValidationError when the password is too weak. Old passwords are stored as hashes
+    and can never be shown, so a forgotten password is always replaced.
+    """
+    password = password.strip() or generate_password()
+    validate_password(password, user)
+    user.set_password(password)
+    user.save(update_fields=["password"])
+    return password

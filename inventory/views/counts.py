@@ -39,14 +39,9 @@ def inventory_detail(request: HttpRequest, pk: int) -> HttpResponse:
                               organization=request.org)
     items = count.items.select_related("product").order_by("product__name")
     if request.method == "POST" and count.status == InventoryCount.Status.DRAFT:
-        for item in items:
-            key = f"counted_{item.pk}"
-            if key not in request.POST:  # row was filtered out of the form: keep its value
-                continue
-            value = parse_decimal(request.POST[key])
-            if value != item.counted and (value is None or value >= 0):
-                item.counted = value
-                item.save(update_fields=["counted"])
+        # rows filtered out of the form are not posted: they keep their value
+        services.save_counted(count, {item.pk: parse_decimal(request.POST[f"counted_{item.pk}"])
+                                      for item in items if f"counted_{item.pk}" in request.POST})
         if request.POST.get("apply"):
             reason = pick(MovementReason.objects.filter(organization=request.org), request.POST.get("reason"))
             try:

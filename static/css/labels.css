@@ -1,0 +1,22 @@
+/* Price labels: the same markup is drawn in the app (previews, designer) and on the print sheet.
+   Sizes are in millimetres so a label printer gets exactly the designed size. Always black on white. */
+.label { position: relative; overflow: hidden; box-sizing: border-box; background: #fff; color: #000;
+  font-family: Arial, "Segoe UI", sans-serif; line-height: 1.1; }
+.label-el { position: absolute; box-sizing: border-box; display: flex; align-items: center; overflow: hidden;
+  overflow-wrap: anywhere; white-space: normal; }
+.label-el.f-barcode { flex-direction: column; align-items: stretch; justify-content: stretch; }
+.label-bars { flex: 1; min-height: 0; }
+.label-bars svg { display: block; width: 100%; height: 100%; }
+.label-digits { font-family: "Consolas", "Courier New", monospace; font-size: 0.85em; text-align: center; letter-spacing: 0.05em; }
+.label-el.f-image img { max-width: 100%; max-height: 100%; object-fit: contain; margin: auto; }
+
+/* print sheet: one label per page at the exact size */
+body.label-sheet { margin: 0; background: #e9edf0; }
+.label-sheet .label { margin: 0 auto 4mm; box-shadow: 0 1px 4px rgba(0, 0, 0, .2); break-after: page; page-break-after: always; }
+.sheet-bar { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 10px; font: 14px/1.4 "Segoe UI", sans-serif; }
+.sheet-bar button { padding: 6px 14px; cursor: pointer; }
+@media print {
+  .sheet-bar { display: none; }
+  body.label-sheet { background: #fff; }
+  .label-sheet .label { margin: 0; box-shadow: none; }
+}

@@ -2,13 +2,11 @@
 
 There is no public sign-up: a shop gets access when the platform owner sells it a licence.
 """
-import secrets
 from datetime import timedelta
 from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, Q, Sum
 from django.http import HttpRequest, HttpResponse
@@ -22,7 +20,13 @@ from sales.models import Customer, Sale
 from ..forms_admin import PlatformSettingsForm, ShopCreateForm, ShopEditForm
 from ..i18n import translate
 from ..models import Branch, DefaultItem, Organization, PlatformSettings, User
-from ..services import apply_defaults, register_organization
+from ..services import (
+    apply_defaults,
+    extend_licence,
+    register_organization,
+    reset_password,
+    toggle_shop,
+)
 
 
 def platform_owner_required(view):
@@ -114,10 +118,7 @@ def shop_stats(shop: Organization) -> dict:
 @require_POST
 def platform_extend(request: HttpRequest, pk: int, days: int) -> HttpResponse:
     """One-click renewal: adds days from today or from the current end date, whichever is later."""
-    shop = get_object_or_404(Organization, pk=pk)
-    start = max(shop.paid_until or timezone.localdate(), timezone.localdate())
-    shop.paid_until = start + timedelta(days=days)
-    shop.save(update_fields=["paid_until"])
+    shop = extend_licence(get_object_or_404(Organization, pk=pk), days)
     messages.success(request, f"{shop.name}: {translate('paid_until', request.lang)} {shop.paid_until:%d.%m.%Y}")
     return redirect(request.POST.get("next") or "platform_list")
 
@@ -125,9 +126,7 @@ def platform_extend(request: HttpRequest, pk: int, days: int) -> HttpResponse:
 @platform_owner_required
 @require_POST
 def platform_toggle(request: HttpRequest, pk: int) -> HttpResponse:
-    shop = get_object_or_404(Organization, pk=pk)
-    shop.is_active = not shop.is_active
-    shop.save(update_fields=["is_active"])
+    shop = toggle_shop(get_object_or_404(Organization, pk=pk))
     messages.success(request, f"{shop.name}: {translate('active' if shop.is_active else 'blocked', request.lang)}")
     return redirect("platform_list")
 
@@ -135,25 +134,15 @@ def platform_toggle(request: HttpRequest, pk: int) -> HttpResponse:
 @platform_owner_required
 @require_POST
 def platform_reset_password(request: HttpRequest, pk: int, user_pk: int) -> HttpResponse:
-    """Give a user a new password. Old passwords are stored as hashes and can never be shown, so a
-    forgotten password is replaced: typed by the platform owner, or generated when left empty."""
+    """Typed by the platform owner, or generated when left empty; shown once on the next page."""
     user = get_object_or_404(User, pk=user_pk, organization_id=pk)
-    password = request.POST.get("password", "").strip() or generate_password()
     try:
-        validate_password(password, user)
+        password = reset_password(user, request.POST.get("password", ""))
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
     else:
-        user.set_password(password)
-        user.save(update_fields=["password"])
         request.session["new_credentials"] = {"username": user.username, "password": password}
     return redirect("platform_edit", pk=pk)
-
-
-def generate_password(length: int = 10) -> str:
-    """Easy to dictate over the phone: no look-alike characters (0/O, 1/l/I)."""
-    alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"
-    return "".join(secrets.choice(alphabet) for _ in range(length))
 
 
 # ---------- starter lists and platform-wide values for new shops ----------

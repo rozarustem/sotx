@@ -1,0 +1,11 @@
+{% load pos_tags l10n %}{# One label. Context: width, height (mm), elements (design), v (values of one product) #}
+<div class="label" style="width:{{ width|unlocalize }}mm;height:{{ height|unlocalize }}mm">
+  {% for e in elements %}
+  <div class="label-el f-{{ e.field }}" style="left:{{ e.x|unlocalize }}mm;top:{{ e.y|unlocalize }}mm;width:{{ e.w|unlocalize }}mm;height:{{ e.h|unlocalize }}mm;font-size:{{ e.size|unlocalize }}pt;text-align:{{ e.align }};justify-content:{% if e.align == 'left' %}flex-start{% elif e.align == 'right' %}flex-end{% else %}center{% endif %};{% if e.bold %}font-weight:700;{% endif %}">
+    {% if e.field == 'barcode' %}{% if v.barcode %}<div class="label-bars">{{ v.barcode_svg|safe }}</div>{% if e.digits %}<div class="label-digits">{{ v.barcode }}</div>{% endif %}{% endif %}
+    {% elif e.field == 'image' %}{% if v.image %}<img src="{{ v.image }}" alt="">{% endif %}
+    {% elif e.field == 'text' %}{{ e.text }}
+    {% else %}{{ v|get_item:e.field|default:"" }}{% endif %}
+  </div>
+  {% endfor %}
+</div>

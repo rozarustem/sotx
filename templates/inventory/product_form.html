@@ -3,6 +3,7 @@
 {% block content %}
 {% include 'inventory/_product_tabs.html' %}
 <div class="grid-2">
+  <div>
   <form method="post" enctype="multipart/form-data" class="card">
     {% csrf_token %}
     <div class="card-head"><h2>{% if product %}{{ product.name }}{% else %}{% t 'new_product' %}{% endif %}</h2>
@@ -12,8 +13,15 @@
     <div class="form-actions">
       <button class="btn primary">{% t 'save' %}</button>
       <a class="btn" href="{% url 'product_list' %}">{% t 'cancel' %}</a>
+      {% if product %}<a class="btn" href="{% url 'label_print' %}?product={{ product.pk }}">🏷 {% t 'print_labels' %}</a>{% endif %}
     </div>
   </form>
+  {% if product and not product.barcode %}
+  <form method="post" action="{% url 'assign_barcodes' %}" class="assign-barcode">{% csrf_token %}
+    <input type="hidden" name="product" value="{{ product.pk }}"><input type="hidden" name="next" value="{{ request.path }}">
+    <button class="btn">▥ {% t 'assign_barcode' %}</button></form>
+  {% endif %}
+  </div>
   {% if product %}
   <div>
     <div class="card">

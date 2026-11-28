@@ -65,15 +65,64 @@ def template_sheet() -> Sheet:
     return Sheet("Mahsulotlar", PRODUCT_HEADERS, example, widths=(34, 18, 12, 18, 14, 13, 13, 15))
 
 
+def _row_problems(name: str, barcode: str, price, cost, min_stock, seen_barcodes: set[str]) -> list[str]:
+    problems = []
+    if not name:
+        problems.append("nomi bo'sh")
+    if price is None or price < 0:
+        problems.append("sotuv narxi noto'g'ri")
+    if any(v is not None and v < 0 for v in (cost, min_stock)):
+        problems.append("manfiy son")
+    if barcode and barcode in seen_barcodes:
+        problems.append(f"shtrix-kod takrorlangan: {barcode}")
+    return problems
+
+
+class _Lookups:
+    """Categories and units of one shop, found by name (case-insensitive) or created on first use."""
+
+    def __init__(self, org):
+        self.org = org
+        self.categories = {c.name.lower(): c for c in Category.objects.filter(organization=org)}
+        self.units = {u.name.lower(): u for u in Unit.objects.filter(organization=org)}
+        self.default_unit = self.units.get("dona") or next(iter(self.units.values()), None)
+
+    def category(self, name: str):
+        if not name:
+            return None
+        if name.lower() not in self.categories:
+            self.categories[name.lower()] = Category.objects.create(organization=self.org, name=name)
+        return self.categories[name.lower()]
+
+    def unit(self, name: str):
+        if name:
+            found = self.units.get(name.lower()) or self.units.get(UNIT_ALIASES.get(name.lower(), ""))
+            if found is None:
+                found = self.units[name.lower()] = Unit.objects.create(organization=self.org, name=name)
+            return found
+        if self.default_unit is None:
+            self.default_unit = self.units["dona"] = Unit.objects.create(organization=self.org, name="dona")
+        return self.default_unit
+
+
+def _update_product(product: Product, *, name, price, unit, category, cost, min_stock, sku, barcode) -> None:
+    """Empty cells keep the current value; name, price and unit are always taken from the file."""
+    product.name, product.price, product.unit = name, price, unit
+    optional = {"category": category, "cost": cost, "min_stock": min_stock, "sku": sku or None,
+                "barcode": barcode or None}
+    for field_name, value in optional.items():
+        if value is not None:
+            setattr(product, field_name, value)
+    product.save()
+
+
 @transaction.atomic
 def import_products(*, org, rows: list[dict]) -> ImportResult:
     """Create or update products (always with 0 in stock). All-or-nothing: if any row is wrong, nothing is saved."""
     result = ImportResult()
-    categories = {c.name.lower(): c for c in Category.objects.filter(organization=org)}
-    units = {u.name.lower(): u for u in Unit.objects.filter(organization=org)}
+    lookups = _Lookups(org)
     by_barcode = {p.barcode: p for p in Product.objects.filter(organization=org).exclude(barcode="")}
     by_name = {p.name.lower(): p for p in Product.objects.filter(organization=org)}
-    default_unit = units.get("dona") or next(iter(units.values()), None)
     seen_barcodes: set[str] = set()
 
     for row in rows:
@@ -81,57 +130,28 @@ def import_products(*, org, rows: list[dict]) -> ImportResult:
         name, barcode = to_text(row.get("name")), to_text(row.get("barcode"))
         price, cost = to_decimal(row.get("price")), to_decimal(row.get("cost"))
         min_stock = to_decimal(row.get("min_stock"))
-        problems = []
-        if not name:
-            problems.append("nomi bo'sh")
-        if price is None or price < 0:
-            problems.append("sotuv narxi noto'g'ri")
-        if any(v is not None and v < 0 for v in (cost, min_stock)):
-            problems.append("manfiy son")
-        if barcode and barcode in seen_barcodes:
-            problems.append(f"shtrix-kod takrorlangan: {barcode}")
-        if problems:
+        if problems := _row_problems(name, barcode, price, cost, min_stock, seen_barcodes):
             result.errors.append((number, ", ".join(problems)))
             continue
         if barcode:
             seen_barcodes.add(barcode)
 
-        category = None
-        if category_name := to_text(row.get("category")):
-            category = categories.get(category_name.lower())
-            if category is None:
-                category = categories[category_name.lower()] = Category.objects.create(organization=org,
-                                                                                       name=category_name)
-        unit = default_unit
-        if unit_name := to_text(row.get("unit")):
-            unit = units.get(unit_name.lower()) or units.get(UNIT_ALIASES.get(unit_name.lower(), ""))
-            if unit is None:
-                unit = units[unit_name.lower()] = Unit.objects.create(organization=org, name=unit_name)
-        if unit is None:
-            unit = units["dona"] = Unit.objects.create(organization=org, name="dona")
+        category = lookups.category(to_text(row.get("category")))
+        unit = lookups.unit(to_text(row.get("unit")))
+        sku = to_text(row.get("sku"))
 
         product = by_barcode.get(barcode) if barcode else by_name.get(name.lower())
         if product is None:
             product = Product.objects.create(organization=org, name=name, barcode=barcode,
-                                             sku=to_text(row.get("sku")), category=category, unit=unit,
+                                             sku=sku, category=category, unit=unit,
                                              price=price, cost=cost or ZERO, min_stock=min_stock or ZERO)
             by_name[name.lower()] = product
             if barcode:
                 by_barcode[barcode] = product
             result.created += 1
         else:
-            product.name, product.price, product.unit = name, price, unit
-            if category is not None:
-                product.category = category
-            if cost is not None:
-                product.cost = cost
-            if min_stock is not None:
-                product.min_stock = min_stock
-            if sku := to_text(row.get("sku")):
-                product.sku = sku
-            if barcode:
-                product.barcode = barcode
-            product.save()
+            _update_product(product, name=name, price=price, unit=unit, category=category, cost=cost,
+                            min_stock=min_stock, sku=sku, barcode=barcode)
             result.updated += 1
 
     if result.errors:

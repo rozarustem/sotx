@@ -33,6 +33,8 @@ class ProductForm(TenantFormMixin, forms.ModelForm):
         if not self.instance.pk:  # new products default to the shop's "dona"
             self.fields["unit"].initial = self.fields["unit"].queryset.filter(name="dona").first()
         self.fields["name"].widget.attrs["autofocus"] = True
+        # A barcode scanner ends with Enter: keep it from submitting the form (static/js/ui.js).
+        self.fields["barcode"].widget.attrs.update({"data-scan-field": "1", "autocomplete": "off"})
         for name in ("price", "cost"):
             self.fields[name].widget.attrs.update({"step": "any", "inputmode": "numeric"})
 

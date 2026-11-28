@@ -11,6 +11,8 @@
   </span>
 </div>
 <form method="get" class="filters">{% include 'inventory/_stock_filters.html' %}</form>
+{% if unknown_code %}<p class="note-box">▥ {% t 'barcode_not_found' %}: <b>{{ unknown_code }}</b> ·
+  <a href="{% url 'product_new' %}?barcode={{ unknown_code|urlencode }}">+ {% t 'create_with_barcode' %}</a></p>{% endif %}
 <div class="table-wrap">
 <table>
   <thead><tr><th></th><th>{% t 'name' %}</th><th>{% t 'barcode' %}</th><th>{% t 'category' %}</th>
@@ -29,7 +31,7 @@
       <td>{% include 'inventory/_status.html' %}</td>
       <td>{% if p.nearest_expiry %}<span class="badge {{ p.nearest_expiry|expiry_class }}">{{ p.nearest_expiry|date:"d.m.Y" }}</span>{% endif %}</td>
       <td><small class="muted">{{ p.created_at|date:"d.m.Y" }}</small></td>
-      <td class="actions"><a href="{% url 'product_edit' p.pk %}">{% t 'edit' %}</a><a href="{% url 'product_movements' p.pk %}">{% t 'history' %}</a></td>
+      <td class="actions"><a href="{% url 'product_edit' p.pk %}">{% t 'edit' %}</a><a href="{% url 'product_movements' p.pk %}">{% t 'history' %}</a><a href="{% url 'label_print' %}?product={{ p.pk }}" title="{% t 'print_labels' %}">🏷</a></td>
     </tr>
   {% empty %}
     <tr><td colspan="11" class="empty">{% t 'no_data' %}</td></tr>

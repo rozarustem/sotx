@@ -191,3 +191,19 @@ class InventoryCountItem(models.Model):
     @property
     def difference(self) -> Decimal:
         return (self.counted - self.expected) if self.counted is not None else ZERO
+
+
+class LabelTemplate(TenantModel):
+    """A price-label design: paper size in millimetres and the positioned elements (see inventory/labels.py)."""
+
+    name = models.CharField(max_length=80)
+    width_mm = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("58"))
+    height_mm = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("30"))
+    elements = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "pk"]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.width_mm.normalize():f}×{self.height_mm.normalize():f} mm)"
