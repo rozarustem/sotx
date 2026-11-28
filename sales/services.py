@@ -168,3 +168,28 @@ def pay_debt(*, user, customer_id: int, branch: Branch, amount, method: str) -> 
                    kind=Transaction.Kind.DEBT_PAYMENT, user=user, reference=f"customer #{customer.pk}",
                    note=customer.name)
     return payment
+
+
+@transaction.atomic
+def import_customers(organization: Organization, rows: list[dict]) -> tuple[int, int]:
+    """Add or update customers from Excel rows ({"name", "phone", "note"}); match by phone, then by name.
+
+    Debts are never imported. Returns (created, updated).
+    """
+    existing = list(Customer.objects.filter(organization=organization))
+    by_phone = {c.phone: c for c in existing if c.phone}
+    by_name = {c.name.lower(): c for c in existing}
+    created = updated = 0
+    for row in rows:
+        name, phone, note = row["name"], row["phone"], row["note"]
+        customer = (by_phone.get(phone) if phone else None) or by_name.get(name.lower())
+        if customer is None:
+            customer = Customer.objects.create(organization=organization, name=name, phone=phone, note=note)
+            by_name[name.lower()] = customer
+            created += 1
+        else:
+            customer.name, customer.phone = name, phone or customer.phone
+            customer.note = note or customer.note
+            customer.save(update_fields=["name", "phone", "note"])
+            updated += 1
+    return created, updated

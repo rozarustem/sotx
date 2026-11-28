@@ -78,7 +78,7 @@ copy .env.example .env        # DB_PASSWORD, SECRET_KEY
 .\venv\Scripts\ruff check .
 .\venv\Scripts\python manage.py test
 ```
-112 ta test: servislar (pul, qoldiq, raqamlash), ruxsatlar, do'konlar izolyatsiyasi, Excel, har sahifa ochilishi,
+114 ta test: servislar (pul, qoldiq, raqamlash), ruxsatlar, do'konlar izolyatsiyasi, Excel, har sahifa ochilishi,
 tarjimalar to'liqligi. CI har push da shularni PostgreSQL da ishga tushiradi.
 
 ## Bulut talablari
@@ -91,6 +91,6 @@ tarjimalar to'liqligi. CI har push da shularni PostgreSQL da ishga tushiradi.
 | Xavfsizlik | Security Groups, IAM (minimal huquq), SSM Parameter Store, IMDSv2 |
 | Monitoring | CloudWatch Logs, metrikalar, alarmlar |
 | Load balancing | ALB, `/health/` tekshiruvi |
-| Auto scaling | ASG 2→4, CPU 50% va 100 so'rov/instansiya |
+| Auto scaling | ASG (standart 2→4; hozirgi deploy 2→3), CPU 50% va 100 so'rov/instansiya |
 | CI/CD | GitHub Actions: lint → test → build → ECR → rolling instance refresh (OIDC, kalitsiz) |
 | Clean code | ruff (CI darvozasi), servis qatlami, yupqa view'lar, testlar |

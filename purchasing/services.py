@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
 from django.db import transaction
@@ -10,7 +12,7 @@ from finance.models import Account, Transaction
 from inventory.models import Product, StockMovement
 from inventory.services import change_stock
 
-from .models import Purchase, Supplier
+from .models import Purchase, PurchaseItem, Supplier
 
 
 @transaction.atomic
@@ -62,3 +64,25 @@ def pay_supplier(supplier: Supplier, *, amount: Decimal, account: Account, user,
     supplier.save(update_fields=["debt"])
     finance.record(account=account, method=method, amount=-amount, kind=Transaction.Kind.SUPPLIER_PAYMENT, user=user,
                    reference=f"supplier #{supplier.pk}", note=supplier.name)
+
+
+@dataclass
+class PurchaseLine:
+    product: Product
+    quantity: Decimal
+    cost: Decimal
+    sell_price: Decimal | None = None
+    expiry_date: date | None = None
+
+
+@transaction.atomic
+def create_purchase(purchase: Purchase, lines: list[PurchaseLine]) -> Purchase:
+    """Save a draft purchase document with its lines. Stock and money change only when it is received."""
+    if not lines:
+        raise BusinessError("empty_document")
+    purchase.total = sum((line.quantity * line.cost for line in lines), Decimal("0"))
+    purchase.save()
+    for line in lines:
+        PurchaseItem.objects.create(purchase=purchase, product=line.product, quantity=line.quantity, cost=line.cost,
+                                    sell_price=line.sell_price, expiry_date=line.expiry_date)
+    return purchase

@@ -1,6 +1,7 @@
 """Transfers: inside a branch or between branches. Stock moves only when the transfer is completed."""
+from decimal import Decimal
+
 from django.contrib import messages
-from django.db import transaction
 from django.db.models import F, Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -19,7 +20,6 @@ from ..models import (
     Product,
     Stock,
     Transfer,
-    TransferItem,
 )
 from .common import show_error
 
@@ -38,18 +38,17 @@ def transfer_list(request: HttpRequest) -> HttpResponse:
     return render(request, "inventory/transfer_list.html", {"transfers": transfers[:300], "internal": internal})
 
 
-def _save_items(request, document, item_model, fk_name: str) -> int:
-    """Read product[]/qty[] rows posted by the document editor."""
+def _posted_lines(request) -> list[tuple[Product, Decimal]]:
+    """Read the product[] / qty[] rows posted by the document editor."""
     products = {p.pk: p for p in Product.objects.filter(organization=request.org,
                                                         pk__in=[v for v in request.POST.getlist("product") if v])}
-    created = 0
+    lines = []
     for pid, raw_qty in zip(request.POST.getlist("product"), request.POST.getlist("qty"), strict=False):
         quantity = parse_decimal(raw_qty)
         if not pid or int(pid) not in products or not quantity or quantity <= 0:
             continue
-        item_model.objects.create(**{fk_name: document, "product": products[int(pid)], "quantity": quantity})
-        created += 1
-    return created
+        lines.append((products[int(pid)], quantity))
+    return lines
 
 
 @module_required("warehouse")
@@ -57,13 +56,10 @@ def transfer_new(request: HttpRequest) -> HttpResponse:
     internal = _transfer_kind(request)
     form = TransferForm(request.POST or None, request=request, internal=internal)
     if request.method == "POST" and form.is_valid():
+        transfer = form.save(commit=False)
+        transfer.organization, transfer.user = request.org, request.user
         try:
-            with transaction.atomic():
-                transfer = form.save(commit=False)
-                transfer.organization, transfer.user = request.org, request.user
-                transfer.save()
-                if not _save_items(request, transfer, TransferItem, "transfer"):
-                    raise BusinessError("empty_document")  # rolls the header back too
+            services.create_transfer(transfer, _posted_lines(request))
         except BusinessError as exc:
             show_error(request, exc)
             return render(request, "inventory/transfer_form.html", {"form": form, "internal": internal})

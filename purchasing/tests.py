@@ -10,8 +10,8 @@ from core.errors import BusinessError
 from core.testing import make_org, make_product
 from finance.models import Account
 from finance.services import record, register_for
-from inventory.models import StockLot
-from inventory.services import stock_of
+from inventory.models import StockLot, Transfer
+from inventory.services import create_transfer, stock_of
 
 from . import services
 from .models import Purchase, Supplier
@@ -91,3 +91,27 @@ class PurchaseTests(TestCase):
         self.client.post(reverse("purchase_new"), {"warehouse": self.wh.pk, "date": "2026-11-25",
                                                    "product": [""], "qty": [""], "cost": [""]})
         self.assertFalse(Purchase.objects.exists())
+
+
+class DraftDocumentServiceTests(TestCase):
+    """Draft documents are saved by services: header and lines together, never an empty document."""
+
+    def setUp(self):
+        self.owner, self.branch = make_org()
+        self.org = self.owner.organization
+        self.product = make_product(self.org, price="1000", cost="600")
+
+    def test_create_purchase_saves_lines_and_total(self):
+        purchase = Purchase(organization=self.org, user=self.owner, warehouse=self.branch.default_warehouse)
+        services.create_purchase(purchase, [services.PurchaseLine(self.product, Decimal(3), Decimal("600"))])
+        purchase.refresh_from_db()
+        self.assertEqual((purchase.total, purchase.items.count()), (Decimal("1800"), 1))
+
+    def test_empty_documents_are_not_saved(self):
+        with self.assertRaises(BusinessError):
+            services.create_purchase(Purchase(organization=self.org, user=self.owner,
+                                              warehouse=self.branch.default_warehouse), [])
+        with self.assertRaises(BusinessError):
+            create_transfer(Transfer(organization=self.org, user=self.owner, source=self.branch.default_warehouse,
+                                     target=self.branch.default_warehouse), [])
+        self.assertEqual((Purchase.objects.count(), Transfer.objects.count()), (0, 0))

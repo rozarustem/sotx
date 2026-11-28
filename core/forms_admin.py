@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django import forms
 from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
 from django.utils import timezone
 
 from .forms import DateInput, TenantFormMixin
@@ -160,6 +161,7 @@ class ShopEditForm(forms.ModelForm):
             raise forms.ValidationError(translate("username_taken", self.lang))
         return username
 
+    @transaction.atomic
     def save(self, commit=True):
         shop = super().save(commit=commit)
         if commit and self.owner is not None:

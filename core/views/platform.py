@@ -10,7 +10,6 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -86,8 +85,7 @@ def platform_edit(request: HttpRequest, pk: int) -> HttpResponse:
     owner = User.objects.filter(organization=shop, role=User.Role.OWNER).order_by("pk").first()
     form = ShopEditForm(request.POST or None, instance=shop, owner=owner, lang=request.lang)
     if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            form.save()
+        form.save()  # shop and owner are saved together (ShopEditForm.save is atomic)
         messages.success(request, f"{translate('saved', request.lang)}: {shop.name}")
         return redirect("platform_edit", pk=pk)
     users = User.objects.filter(organization=shop).select_related("branch").order_by("role", "username")

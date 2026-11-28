@@ -1,7 +1,6 @@
 from datetime import date
 
 from django.contrib import messages
-from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -18,7 +17,7 @@ from inventory.models import Product
 
 from . import services
 from .forms import PurchaseForm, SupplierForm
-from .models import Purchase, PurchaseItem, Supplier
+from .models import Purchase, Supplier
 
 
 def _error(request, exc: BusinessError) -> None:
@@ -63,13 +62,10 @@ def purchase_list(request: HttpRequest) -> HttpResponse:
 def purchase_new(request: HttpRequest) -> HttpResponse:
     form = PurchaseForm(request.POST or None, request=request)
     if request.method == "POST" and form.is_valid():
+        purchase = form.save(commit=False)
+        purchase.organization, purchase.user = request.org, request.user
         try:
-            with transaction.atomic():
-                purchase = form.save(commit=False)
-                purchase.organization, purchase.user = request.org, request.user
-                purchase.save()
-                if not _save_items(request, purchase):
-                    raise BusinessError("empty_document")  # rolls the header back too
+            services.create_purchase(purchase, _posted_lines(request))
         except BusinessError as exc:
             _error(request, exc)
         else:
@@ -78,12 +74,12 @@ def purchase_new(request: HttpRequest) -> HttpResponse:
     return render(request, "purchasing/purchase_form.html", {"form": form})
 
 
-def _save_items(request, purchase: Purchase) -> int:
+def _posted_lines(request) -> list[services.PurchaseLine]:
+    """Read the product / qty / cost / sell_price / expiry rows posted by the document editor."""
     rows = zip(request.POST.getlist("product"), request.POST.getlist("qty"), request.POST.getlist("cost"),
                request.POST.getlist("sell_price"), request.POST.getlist("expiry"), strict=False)
     products = {p.pk: p for p in Product.objects.filter(organization=request.org)}
-    created = 0
-    total = 0
+    lines = []
     for pid, raw_qty, raw_cost, raw_price, raw_expiry in rows:
         quantity, cost = parse_decimal(raw_qty), parse_decimal(raw_cost)
         if not pid or not pid.isdigit() or int(pid) not in products or not quantity or quantity <= 0 or cost is None:
@@ -92,13 +88,9 @@ def _save_items(request, purchase: Purchase) -> int:
             expiry = date.fromisoformat(raw_expiry) if raw_expiry else None
         except ValueError:
             expiry = None
-        PurchaseItem.objects.create(purchase=purchase, product=products[int(pid)], quantity=quantity, cost=cost,
-                                    sell_price=parse_decimal(raw_price) or None, expiry_date=expiry)
-        total += quantity * cost
-        created += 1
-    purchase.total = total
-    purchase.save(update_fields=["total"])
-    return created
+        lines.append(services.PurchaseLine(product=products[int(pid)], quantity=quantity, cost=cost,
+                                           sell_price=parse_decimal(raw_price) or None, expiry_date=expiry))
+    return lines
 
 
 @module_required("purchases")

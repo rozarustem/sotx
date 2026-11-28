@@ -15,7 +15,7 @@
 | Docker image | ✅ `Dockerfile` (statik fayllar ichida, WhiteNoise bilan) | `Dockerfile` |
 | Infratuzilma kod sifatida | ✅ Terraform: default VPC, ALB, ASG, RDS, S3, IAM, SG, CloudWatch, ECR | `infra/` |
 | CI/CD | ✅ GitHub Actions: lint → test → build → ECR → rolling deploy | `.github/workflows/ci-cd.yml` |
-| Testlar | ✅ 112 ta test (PostgreSQL da) | `*/tests.py` |
+| Testlar | ✅ 114 ta test (PostgreSQL da) | `*/tests.py` |
 | Sirlar | ✅ kodda yo'q: AWS da SSM Parameter Store, lokalda `.env` (gitga kirmaydi) | `infra/main.tf`, `.gitignore` |
 
 **Siz qilishingiz kerak bo'lganlar** (bularni o'zingiz qilasiz, chunki ular sizning AWS akkauntingiz va pulingiz bilan bog'liq):
@@ -40,7 +40,7 @@ Batafsil qadamlar — [6-bo'lim](#6-deploy-qadamlari).
                     8000 (faqat ALB dan)   │
               ┌───────────────▼──┐   ┌─────▼────────────┐
               │ EC2  (AZ-a)      │   │ EC2  (AZ-b)      │  ← Auto Scaling Group
-              │ Docker konteyner │   │ Docker konteyner │     min 2, max 4
+              │ Docker konteyner │   │ Docker konteyner │     min 2, max 4 (hozir: 2→3)
               │ Django+gunicorn  │   │ Django+gunicorn  │     CPU 50% / 100 so'rov
               │ + HTML/CSS/JS    │   │ + HTML/CSS/JS    │  SG "app": 8000 ← ALB
               └───┬─────────┬────┘   └────┬────────┬────┘
@@ -65,7 +65,7 @@ Batafsil qadamlar — [6-bo'lim](#6-deploy-qadamlari).
 |---|---|
 | **EC2** | Ilova konteyneri ishlaydigan serverlar (Amazon Linux 2023 + Docker). |
 | **Application Load Balancer** | So'rovlarni sog'lom serverlar orasida taqsimlaydi. `/health/` javob bermagan serverga trafik yubormaydi. Foydalanuvchi uchun yagona manzil. |
-| **Auto Scaling Group** | Yuk oshsa server qo'shadi, kamaysa olib tashlaydi, buzilgan serverni almashtiradi. min 2 — ikki Availability Zone, max 4 — xarajat chegarasi. |
+| **Auto Scaling Group** | Yuk oshsa server qo'shadi, kamaysa olib tashlaydi, buzilgan serverni almashtiradi. min 2 — ikki Availability Zone, max 4 — xarajat chegarasi. Hozirgi deploy: min 2, max 3 — akkauntdagi 8 vCPU limiti: penaura 2, Sotx 4 (yuk oshsa 6). |
 | **Launch Template + user-data** | Yangi server o'zi sozlanadi: Docker, ECR dan image, SSM dan sirlar (`infra/user_data.sh.tftpl`). |
 | **ECR** | Docker image ombori (CI shu yerga yuklaydi). |
 | **RDS PostgreSQL** | Boshqariladigan baza: zaxira nusxa, shifrlash. Internetdan ko'rinmaydi (`publicly_accessible=false`). |
@@ -147,7 +147,7 @@ Qaysi modulni ochmang, fayl nomi uning vazifasini aytadi:
 | `services.py` | **Biznes qoidalari (yozish)** | pul, qoldiq, raqamlash faqat shu yerda o'zgaradi (`transaction.atomic` + `select_for_update`) |
 | `selectors.py` | **O'qish (hisob-kitob)** | hisobot, kassa qoldig'i, ogohlantirishlar — faqat o'qiydi, hech narsani o'zgartirmaydi |
 | `models.py` | Ma'lumot | jadvallar; har jadvalda `organization` — do'konlar bir-birini ko'rmaydi |
-| `tests.py` | Tekshiruv | 112 ta test |
+| `tests.py` | Tekshiruv | 114 ta test |
 
 Qoida: **view → service (yozish) yoki selector (o'qish) → model**. Modullar bir-birining jadvaliga to'g'ridan-to'g'ri
 yozmaydi, faqat servis orqali (masalan, `sales` → `inventory.services.change_stock()`).
@@ -292,14 +292,14 @@ route53_zone = "penaura.uz"
 Terraform bepul ACM sertifikat oladi, uni Route 53 orqali tasdiqlaydi, `sotx` yozuvini load balancer'ga yo'naltiradi, 443 ni ochadi va 80 ni https'ga yo'naltiradi. Zonadagi boshqa yozuvlarga tegilmaydi.
 DNS boshqa joyda bo'lsa: ACM sertifikatini qo'lda olib, `-var="certificate_arn=..."` bering.
 
-**Hozirgi deploy:** https://sotx.penaura.uz — Sydney (ap-southeast-2), 1 × t3.micro, RDS db.t4g.micro.
+**Hozirgi deploy:** https://sotx.penaura.uz — Sydney (ap-southeast-2), 2 × t3.micro (2 zona, yuk oshsa 3), RDS db.t4g.micro.
 
 ### Real ma'lumot: noldan boshlash yoki lokal bazani ko'chirish
 - **Tavsiya: noldan boshlash.** AWS dagi baza bo'sh boshlanadi. Unda faqat migratsiyalar yaratgan platforma standartlari (o'lchov birliklari, sabablar va h.k.) bo'ladi. Lokal bazangizda test savdolari bor, ularni real tizimga olib o'tmagan ma'qul.
 - **Lokal ma'lumotni ko'chirish kerak bo'lsa:** `pg_dump -Fc posplatform > pos.dump` → faylni S3 ga yuklang → Session Manager orqali instansiyada `pg_restore --no-owner -d <RDS manzili> pos.dump`. Mahsulot rasmlarini `media/products/` dan S3 bucket dagi `products/` ga nusxalang.
 
 ### Xarajat va tozalash
-ALB, RDS (db.t3.micro), 2×t3.micro — pullik. Himoyadan keyin: `terraform destroy` (hammasi o'chadi, ma'lumot ham).
+ALB, RDS (db.t4g.micro), t3.micro server(lar) — pullik. Himoyadan keyin: `terraform destroy` (hammasi o'chadi, ma'lumot ham).
 Xarajatni kamaytirish kerak bo'lsa (PDF 7-band): `terraform apply -var="asg_min=1"` — bitta server bilan ishlaydi,
 yuk oshsa Auto Scaling baribir qo'shadi. Ikki server (standart) — bitta Availability Zone ishdan chiqsa ham sayt ishlashi uchun.
 
@@ -313,4 +313,4 @@ yuk oshsa Auto Scaling baribir qo'shadi. Ikki server (standart) — bitta Availa
 - **Monitoring:** CloudWatch → Log groups `/possystem/app`, metrikalar, alarmlar
 - **Auto scaling:** ASG → Activity tab; yuk berish: `hey -z 2m -c 50 http://<alb>/health/`
 - **CI/CD:** GitHub → Actions tab (lint → test → deploy)
-- **Clean code:** `ruff check .` (CI darvozasi), servis qatlami, yupqa view'lar, 112 ta test
+- **Clean code:** `ruff check .` (CI darvozasi), servis qatlami, yupqa view'lar, 114 ta test

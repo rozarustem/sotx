@@ -20,6 +20,7 @@ from .models import (
     StockLot,
     StockMovement,
     Transfer,
+    TransferItem,
     Warehouse,
 )
 
@@ -105,6 +106,17 @@ def stock_of(product: Product, warehouse: Warehouse) -> Decimal:
 
 
 @transaction.atomic
+@transaction.atomic
+def create_transfer(transfer: Transfer, lines: list[tuple[Product, Decimal]]) -> Transfer:
+    """Save a draft transfer with its (product, quantity) lines. Stock moves only in complete_transfer()."""
+    if not lines:
+        raise BusinessError("empty_document")
+    transfer.save()
+    for product, quantity in lines:
+        TransferItem.objects.create(transfer=transfer, product=product, quantity=quantity)
+    return transfer
+
+
 def complete_transfer(transfer: Transfer, user) -> None:
     """Move every item from source to target; expiry lots travel with the goods."""
     transfer = Transfer.objects.select_for_update().get(pk=transfer.pk)

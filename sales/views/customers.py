@@ -1,6 +1,5 @@
 """Customers, their credit (nasiya) debts and the customers Excel import / export."""
 from django.contrib import messages
-from django.db import transaction
 from django.db.models import Q, Sum
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
@@ -73,28 +72,13 @@ def customer_import(request: HttpRequest) -> HttpResponse:
     except BusinessError as exc:
         messages.error(request, error_text(request, exc))
         return redirect("customer_list")
-    existing = list(Customer.objects.filter(organization=request.org))
-    by_phone = {c.phone: c for c in existing if c.phone}
-    by_name = {c.name.lower(): c for c in existing}
-    created = updated = 0
     bad = [r["_row"] for r in rows if not to_text(r.get("name"))]
     if bad:
         messages.error(request, f"{translate('excel_not_saved', request.lang)} {translate('excel_row', request.lang)}: "
                                 f"{', '.join(map(str, bad[:20]))}")
         return redirect("customer_list")
-    with transaction.atomic():
-        for row in rows:
-            name, phone, note = to_text(row.get("name")), to_text(row.get("phone")), to_text(row.get("note"))
-            customer = by_phone.get(phone) if phone else None
-            customer = customer or by_name.get(name.lower())
-            if customer is None:
-                customer = Customer.objects.create(organization=request.org, name=name, phone=phone, note=note)
-                by_name[name.lower()] = customer
-                created += 1
-            else:
-                customer.name, customer.phone = name, phone or customer.phone
-                customer.note = note or customer.note
-                customer.save(update_fields=["name", "phone", "note"])
-                updated += 1
+    created, updated = services.import_customers(request.org, [
+        {"name": to_text(r.get("name")), "phone": to_text(r.get("phone")), "note": to_text(r.get("note"))}
+        for r in rows])
     messages.success(request, f"{translate('excel_imported', request.lang)}: +{created} / ✎{updated}")
     return redirect("customer_list")
