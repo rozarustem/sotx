@@ -11,12 +11,26 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
       <input id="search" autofocus autocomplete="off" placeholder="{% t 'search_hint' %}">
     </div>
-    <small class="hint">F2 {% t 'search' %} · F8 {% t 'cash' %} · F9 {% t 'card' %} · F10 {% t 'transfer' %} · F11 {% t 'debt' %} · F4 {% t 'return' %} · Esc {% t 'clear' %} · <a href="{% url 'sale_list' %}">{% t 'sales' %} →</a></small>
+    <small class="hint">F2 {% t 'search' %} · F3 {% t 'customer' %} · F8 {% t 'cash' %} · F9 {% t 'card' %} · F10 {% t 'transfer' %} · F11 {% t 'debt' %} · F4 {% t 'return' %} · Esc {% t 'clear' %} · <a href="{% url 'sale_list' %}">{% t 'sales' %} →</a></small>
     <p id="notfound" class="error" hidden>{% t 'not_found' %}</p>
     <div id="results" class="grid"></div>
   </section>
 
   <aside class="cart card">
+    <div class="cust-bar">
+      <div class="searchbox cust-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input id="custQuery" autocomplete="off" placeholder="{% t 'customer_search_hint' %}" aria-label="{% t 'select_customer' %}">
+        <kbd>F3</kbd>
+        <div id="custDrop" class="cust-drop" hidden></div>
+      </div>
+      <button id="custNew" class="btn cust-new" type="button" title="{% t 'add_customer' %}" aria-label="{% t 'add_customer' %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/></svg></button>
+    </div>
+    <div id="custChosen" class="cust-chosen" hidden>
+      <span>👤 <b id="custName"></b> <small id="custPhone" class="muted"></small> <span id="custDebt" class="badge warn" hidden></span></span>
+      <button id="custClear" class="link" type="button" aria-label="{% t 'clear' %}">✕</button>
+    </div>
     <div class="card-head"><h3>{% t 'cart' %} <span id="count" class="badge info">0</span></h3>
       <span class="inline">{% if user.is_owner or 'returns' in user.permissions %}<button id="openReturn" class="btn sm" type="button">↩ {% t 'return' %} <small>F4</small></button>{% endif %}
       <button id="clear" class="link danger">{% t 'clear' %}</button></span></div>
@@ -42,22 +56,29 @@
 <div id="debtModal" class="modal" hidden>
   <div class="card dialog">
     <h2>{% t 'debt_sale' %}</h2>
+    <p>{% t 'customer' %}: <b id="debtCustomer"></b></p>
     <p class="muted">{% t 'to_pay' %}: <b id="debtTotal"></b></p>
-    <label class="block">{% t 'select_customer' %}<input id="custSearch" placeholder="{% t 'find_customer' %}" autocomplete="off"></label>
-    <div id="custList" class="cust-list"></div>
-    <details id="custAdd">
-      <summary class="btn">+ {% t 'add_customer' %}</summary>
-      <div class="inline add-form">
-        <input id="newName" placeholder="{% t 'name' %}">
-        <input id="newPhone" placeholder="{% t 'phone' %}" inputmode="tel">
-        <button id="newSave" class="btn primary">{% t 'save' %}</button>
-      </div>
-    </details>
-    <label class="block">{% t 'prepayment' %}<input id="prepay" type="number" min="0" step="any" inputmode="numeric" placeholder="0"></label>
     <p id="debtMsg" class="error"></p>
     <div class="inline end">
       <button id="debtCancel" class="btn">{% t 'cancel' %}</button>
-      <button id="debtConfirm" class="btn primary" disabled>{% t 'debt_sale' %}</button>
+      <button id="debtConfirm" class="btn primary">{% t 'debt_sale' %}</button>
+    </div>
+  </div>
+</div>
+
+<div id="custModal" class="modal" hidden>
+  <div class="card dialog">
+    <h2>👤 {% t 'add_customer' %}</h2>
+    <div class="form-grid">
+      <div class="field"><label for="newName">{% t 'name' %} <span class="red">*</span></label><input id="newName" maxlength="120"></div>
+      <div class="field"><label for="newPhone">{% t 'phone' %}</label><input id="newPhone" inputmode="tel" maxlength="40" placeholder="+998"></div>
+      <div class="field full"><label for="newAddress">{% t 'address' %}</label><input id="newAddress" maxlength="200"></div>
+      <div class="field full"><label for="newNote">{% t 'note' %}</label><input id="newNote" maxlength="200"></div>
+    </div>
+    <p id="custMsg" class="error"></p>
+    <div class="inline end">
+      <button id="custCancel" class="btn" type="button">{% t 'cancel' %}</button>
+      <button id="newSave" class="btn primary" type="button">{% t 'save' %}</button>
     </div>
   </div>
 </div>
@@ -116,4 +137,4 @@
 </div>
 {{ pos_config|json_script:"pos-config" }}
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/pos.js' %}?v=10"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/pos.js' %}?v=13"></script>{% endblock %}

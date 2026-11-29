@@ -17,16 +17,16 @@
 </div>
 <form method="post" class="card inline" style="margin-bottom:16px">
   {% csrf_token %}
-  <b>+ {% t 'new_customer' %}</b> {{ form.name }} {{ form.phone }} {{ form.note }}
+  <b>+ {% t 'new_customer' %}</b> {{ form.name }} {{ form.phone }} {{ form.address }} {{ form.note }}
   <button class="btn primary">{% t 'save' %}</button>
   {% if form.errors %}<span class="error">{{ form.errors }}</span>{% endif %}
 </form>
 <div class="table-wrap"><table>
-  <thead><tr><th>{% t 'name' %}</th><th>{% t 'phone' %}</th><th>{% t 'note' %}</th><th class="num">{% t 'balance' %}</th><th>{% t 'pay_debt' %}</th></tr></thead>
+  <thead><tr><th>{% t 'name' %}</th><th>{% t 'phone' %}</th><th>{% t 'address' %}</th><th>{% t 'note' %}</th><th class="num">{% t 'balance' %}</th><th>{% t 'pay_debt' %}</th></tr></thead>
   <tbody>
   {% for c in customers %}
     <tr class="{% if c.debt %}low{% endif %}">
-      <td><b>{{ c.name }}</b></td><td>{{ c.phone }}</td><td class="muted">{{ c.note }}</td>
+      <td><b>{{ c.name }}</b></td><td>{{ c.phone }}</td><td>{{ c.address }}</td><td class="muted">{{ c.note }}</td>
       <td class="num"><b class="{% if c.debt %}red{% endif %}">{{ c.debt|money }}</b></td>
       <td>{% if c.debt %}
         <form method="post" action="{% url 'customer_pay' c.pk %}" class="inline">{% csrf_token %}
@@ -35,7 +35,7 @@
           <button class="btn sm">{% t 'pay' %}</button>
         </form>{% endif %}</td>
     </tr>
-  {% empty %}<tr><td colspan="5" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
+  {% empty %}<tr><td colspan="6" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
   </tbody>
 </table></div>
 {% endblock %}

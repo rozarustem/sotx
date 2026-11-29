@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% load pos_tags %}
+{% extends 'base.html' %}{% load static pos_tags %}
 {% block page_title %}{% t 'finance' %}{% endblock %}
 {% block content %}
 <div class="finance">
@@ -76,13 +76,13 @@
         {% if f %}<a class="btn" href="?">{% t 'reset' %}</a>{% endif %}
       </form>
       <div class="card-head fin-head"><h3>{% t 'transactions' %}</h3>
-        <span class="inline"><span class="badge ok">+{{ sums.income|default:0|money }}</span><span class="badge bad">{{ sums.expense|default:0|money }}</span></span></div>
+        <span class="inline"><span class="badge ok" title="{% t 'sum_in_hint' %}">{% t 'kind_income' %}: +{{ sums.income|default:0|money }}</span><span class="badge bad" title="{% t 'sum_out_hint' %}">{% t 'kind_expense' %}: {{ sums.expense|default:0|money }}</span></span></div>
       <div class="table-wrap" data-live="transactions"><table>
         <thead><tr><th>{% t 'date' %}</th><th>{% t 'account' %}</th><th>{% t 'kind' %}</th><th>{% t 'note' %}</th><th class="num">{% t 'amount' %}</th><th class="num">{% t 'balance_after' %}</th></tr></thead>
         {% for tx in transactions %}
         <tr><td>{{ tx.created_at|date:"d.m.Y H:i" }}<br><small class="muted">{{ tx.user.display_name|default:"" }}</small></td>
           <td>{{ tx.account.name }}<br><small class="muted">{{ tx.account.branch.name }}</small></td>
-          <td><span class="badge">{% kind_label tx.kind %}</span><br><small class="muted">{% method_label tx.method %}</small></td><td>{% ref_label tx.reference %} {{ tx.note }}</td>
+          <td><span class="badge">{% kind_label tx.kind %}</span><br><small class="muted">{% method_label tx.method %}{% if tx.category %} · {% reason_label tx.category %}{% endif %}</small></td><td>{% ref_label tx.reference %} {{ tx.note }}</td>
           <td class="num {% if tx.amount > 0 %}green{% else %}red{% endif %}"><b>{% if tx.amount > 0 %}+{% endif %}{{ tx.amount|money }}</b></td>
           <td class="num muted">{{ tx.balance_after|money }}</td></tr>
         {% empty %}<tr><td colspan="6" class="empty">{% t 'no_data' %}</td></tr>{% endfor %}
@@ -102,9 +102,15 @@
 </dialog>
 {% for direction, dialog_id, title_key, dialog_form in cash_dialogs %}
 <dialog id="{{ dialog_id }}" class="dialog-box">
-  <form method="post" action="{% url 'money_cash' direction %}">{% csrf_token %}
+  <form method="post" action="{% url 'money_cash' direction %}" data-cash-form
+        data-debts-url="{% url 'open_debts_api' %}" data-empty="{% if direction == 'in' %}{% t 'nobody_owes_us' %}{% else %}{% t 'we_owe_nobody' %}{% endif %}"
+        data-reasons="{{ dialog_form.reason_config|json_attr }}">{% csrf_token %}
     <h3 class="{% if direction == 'in' %}green{% else %}red{% endif %}">{% if direction == 'in' %}+{% else %}−{% endif %} {% t title_key %}</h3>
     {% include '_fields.html' with form=dialog_form %}
+    <div class="debt-docs" hidden>
+      <div class="debt-docs-head"><b>{% t 'choose_debt' %}</b>
+        <input type="search" class="debt-filter" placeholder="{% t 'debt_filter' %}" aria-label="{% t 'search' %}"></div>
+      <div class="debt-docs-list"></div></div>
     <div class="form-actions">
       <button class="btn {% if direction == 'in' %}success{% else %}danger{% endif %}">{% t 'save' %}</button>
       <button type="button" class="btn" data-close-dialog>{% t 'cancel' %}</button>
@@ -113,3 +119,4 @@
 </dialog>
 {% endfor %}
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/cash.js' %}?v=3"></script>{% endblock %}

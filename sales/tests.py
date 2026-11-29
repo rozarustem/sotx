@@ -130,6 +130,20 @@ class PosApiTests(TestCase):
         self.assertTrue(self.checkout(customer=created["customer"]["id"]).json()["ok"])
         self.assertEqual(Customer.objects.get(name="Vali").debt, Decimal("4000"))
 
+    def test_new_customer_from_pos_keeps_address_and_cash_sale_keeps_customer(self):
+        created = self.client.post(reverse("api_customer_create"), content_type="application/json",
+                                   data={"name": "Gulnora", "phone": "+998907778899", "address": "Chilonzor 5-uy",
+                                         "note": "doimiy"}).json()
+        self.assertEqual(created["customer"]["address"], "Chilonzor 5-uy")
+        data = self.checkout(cash=4000, customer=created["customer"]["id"]).json()
+        sale = Sale.objects.get(pk=data["sale_id"])
+        self.assertEqual((sale.customer.name, sale.customer.debt), ("Gulnora", Decimal("0")))
+
+    def test_pos_page_has_customer_bar(self):
+        page = self.client.get(reverse("pos"))
+        self.assertContains(page, 'id="custQuery"')
+        self.assertContains(page, 'id="custNew"')
+
     def test_receipt_and_sale_list(self):
         data = self.checkout(cash=4000).json()
         self.assertContains(self.client.get(reverse("receipt", args=[data["sale_id"]])), "Non")

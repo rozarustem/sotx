@@ -16,8 +16,9 @@ Loyiha turi: **TPS / ERP** (Bulutli texnologiyalar fani).
 | `core/` | Poydevor: do'kon, filial, xodim, ruxsatlar, platforma paneli, Excel, tarjimalar |
 | `inventory/` | Ombor: mahsulotlar, qoldiq, partiyalar, ko'chirish, inventarizatsiya |
 | `purchasing/` | Xarid: yetkazib beruvchilar, xarid hujjatlari |
-| `sales/` | POS oyna, cheklar, qaytarish, mijozlar, nasiya, hisobotlar |
-| `finance/` | Kassalar balansi va tranzaksiyalar |
+| `sales/` | POS oyna, cheklar, qaytarish, mijozlar, qarzlar, hisobotlar |
+| `finance/` | Kassalar balansi, tranzaksiyalar (sababi bilan), olingan / berilgan qarzlar |
+| `debts/` | Barcha ochiq qarzlar bitta joyda: Hisobotlar → Qarzlar, Kirim/Chiqim'da qarzni yopish |
 | `templates/`, `static/` | Frontend: HTML, CSS, JS |
 | `infra/` | AWS infratuzilmasi (Terraform) |
 | `.github/workflows/` | CI/CD |
@@ -31,14 +32,14 @@ yoki `selectors.py` (o'qish: hisob-kitob) → `models.py`. Arxitektura turi va n
 | Bo'lim | Imkoniyatlar |
 |---|---|
 | Bosh sahifa | Davr bo'yicha savdo, to'lov turlari, qarzlar, 7 kunlik grafik, kassalar — jonli yangilanadi |
-| Kassa | Kartochkali katalog, shtrix-kod, savat; Naqd / Terminal / Pul o'tkazish / Nasiya; qaytarish shu yerning o'zida (sabab → chek → mahsulot → pul qaytarish usuli). Qoldig'i 0 bo'lgan mahsulot sotilmaydi |
+| Kassa | Kartochkali katalog, shtrix-kod, savat; Naqd / Terminal / Pul o'tkazish / Qarz (faqat tanlangan mijozga); qaytarish shu yerning o'zida (sabab → chek → mahsulot → pul qaytarish usuli). Qoldig'i 0 bo'lgan mahsulot sotilmaydi |
 | Xarid | Yetkazib beruvchilar, xarid hujjati → omborga kirim, qisman to'lov, qarz |
 | Ombor | Qoldiqlar, ichki va filiallararo ko'chirish, inventarizatsiya (Excel), omborlar, ko'chirish sabablari |
 | Mahsulotlar | Qo'shish / tahrirlash / Excel import-eksport (qoldiq 0 bilan kiradi — faqat Xarid yoki Inventarizatsiya orqali oshadi), kategoriya, o'lchov birligi, 🔴/🟢 holat, muddat; **etiketkalar**: o'z dizayningiz (konstruktor), chop etish, ichki shtrix-kod (200… EAN-13) |
-| Moliya | Kassalar (mas'ul xodim bilan), 4 to'lov turi bo'yicha balans, tranzaksiyalar. Kassa manfiyga tushmaydi |
-| Mijozlar | Nasiya qarzlari, to'lov qabul qilish, Excel |
+| Moliya | Kassalar (mas'ul xodim bilan), to'lov turlari bo'yicha balans, tranzaksiyalar. Kirim / Chiqim sabab bilan (ijara, ish haqi, qarz...); qarzni yopishda ochiq qarzlar ro'yxatidan tanlanadi, summa o'zi yoziladi. Kassa manfiyga tushmaydi |
+| Mijozlar | Qarzlar, to'lov qabul qilish, manzil, Excel |
 | Xodimlar | Lavozim, modul bo'yicha ruxsatlar, filialga bog'lash |
-| Hisobotlar | Davr, filial, xodim filtrlari; Excel (S3 ga ham saqlanadi). Kassir faqat o'z savdolarini ko'radi |
+| Hisobotlar | Davr, filial, xodim filtrlari; Excel (S3 ga ham saqlanadi). Kassir faqat o'z savdolarini ko'radi. **Qarzlar**: bizga qarzdorlar / bizning qarzimiz, odam bo'yicha, hujjat va mahsulotlari bilan |
 | Sozlamalar | Tashkilot, filiallar (yangi filialga ombor va kassa avtomatik), qaytarish sabablari |
 
 **Platforma paneli** (`/platform/`, faqat siz): do'kon yaratish, tahrirlash, +30 / +365 kun, bloklash, yangi parol berish,
@@ -78,7 +79,7 @@ copy .env.example .env        # DB_PASSWORD, SECRET_KEY
 .\venv\Scripts\ruff check .
 .\venv\Scripts\python manage.py test
 ```
-155 ta test: servislar uchun unit testlar (pul, qoldiq, raqamlash, litsenziya, etiketka), ruxsatlar, do'konlar izolyatsiyasi, Excel, har sahifa ochilishi,
+177 ta test: servislar uchun unit testlar (pul, qoldiq, raqamlash, litsenziya, etiketka), ruxsatlar, do'konlar izolyatsiyasi, Excel, har sahifa ochilishi,
 tarjimalar to'liqligi. CI har push da shularni PostgreSQL da ishga tushiradi.
 
 ## Bulut talablari

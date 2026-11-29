@@ -12,6 +12,7 @@ ZERO = Decimal("0")
 class Customer(TenantModel):
     name = models.CharField(max_length=120)
     phone = models.CharField(max_length=40, blank=True)
+    address = models.CharField(max_length=200, blank=True)
     note = models.CharField(max_length=200, blank=True)
     debt = models.DecimalField(max_digits=14, decimal_places=2, default=ZERO)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -37,6 +38,8 @@ class Sale(TenantModel):
     paid_card = models.DecimalField(max_digits=14, decimal_places=2, default=ZERO)
     paid_transfer = models.DecimalField(max_digits=14, decimal_places=2, default=ZERO)
     debt_amount = models.DecimalField(max_digits=14, decimal_places=2, default=ZERO)
+    debt_settled = models.DecimalField(max_digits=14, decimal_places=2, default=ZERO,
+                                       help_text="Part of debt_amount already paid back or cancelled by returns")
     cash_received = models.DecimalField(max_digits=14, decimal_places=2, default=ZERO)
     change = models.DecimalField(max_digits=14, decimal_places=2, default=ZERO)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -47,6 +50,11 @@ class Sale(TenantModel):
 
     def __str__(self) -> str:
         return f"#{self.number}"
+
+    @property
+    def open_debt(self) -> Decimal:
+        """What the customer still owes for this receipt."""
+        return self.debt_amount - self.debt_settled
 
     @property
     def paid_ratio(self) -> Decimal:
@@ -98,6 +106,8 @@ class SaleReturn(TenantModel):
 
 class DebtPayment(TenantModel):
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="payments")
+    sale = models.ForeignKey(Sale, null=True, blank=True, on_delete=models.SET_NULL, related_name="debt_payments",
+                             help_text="The receipt chosen when paying; empty = oldest receipts first")
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT)
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     method = models.CharField(max_length=8, default="cash")

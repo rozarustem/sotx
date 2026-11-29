@@ -159,7 +159,8 @@ class IncomeExpenseTests(TestCase):
 
     def post(self, direction, amount, method="cash"):
         return self.client.post(reverse("money_cash", args=[direction]),
-                                {"account": self.register.pk, "method": method, "amount": amount, "note": "test"})
+                                {"reason": "other_income" if direction == "in" else "other_expense",
+                                 "account": self.register.pk, "method": method, "amount": amount, "note": "test"})
 
     def test_income_then_expense(self):
         self.post("in", "5000")

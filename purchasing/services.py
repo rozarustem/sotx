@@ -56,14 +56,36 @@ def receive_purchase(purchase: Purchase, user, *, paid: Decimal = Decimal("0"),
 
 
 @transaction.atomic
-def pay_supplier(supplier: Supplier, *, amount: Decimal, account: Account, user, method: str = "cash") -> None:
+def pay_supplier(supplier: Supplier, *, amount: Decimal, account: Account, user, method: str = "cash",
+                 purchase: Purchase | None = None, note: str = "") -> None:
+    """Pay what the shop owes a supplier. With `purchase` the money goes to that invoice (at most its debt);
+    without it the oldest open invoices are paid first."""
     supplier = Supplier.objects.select_for_update().get(pk=supplier.pk)
-    if amount <= 0 or amount > supplier.debt:
+    if purchase is not None:
+        purchase = Purchase.objects.select_for_update().get(pk=purchase.pk, supplier=supplier)
+    if amount <= 0 or amount > supplier.debt or (purchase is not None and amount > purchase.debt):
         raise BusinessError("pay_mismatch")
     supplier.debt -= amount
     supplier.save(update_fields=["debt"])
+    _settle_invoices(supplier, amount, first=purchase)
     finance.record(account=account, method=method, amount=-amount, kind=Transaction.Kind.SUPPLIER_PAYMENT, user=user,
-                   reference=f"supplier #{supplier.pk}", note=supplier.name)
+                   reference=f"purchase #{purchase.pk}" if purchase else f"supplier #{supplier.pk}",
+                   note=f"{supplier.name} {note}".strip()[:200])
+
+
+def _settle_invoices(supplier: Supplier, amount: Decimal, first: Purchase | None = None) -> None:
+    """Mark received invoices as paid: the chosen one first, then the oldest open ones."""
+    invoices = list(Purchase.objects.select_for_update()
+                    .filter(supplier=supplier, status=Purchase.Status.RECEIVED, total__gt=F("paid"))
+                    .order_by("date", "pk"))
+    invoices.sort(key=lambda purchase: first is None or purchase.pk != first.pk)
+    for purchase in invoices:
+        if amount <= 0:
+            break
+        part = min(amount, purchase.debt)
+        purchase.paid += part
+        purchase.save(update_fields=["paid"])
+        amount -= part
 
 
 @dataclass

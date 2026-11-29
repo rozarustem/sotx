@@ -8,14 +8,14 @@
 
 | Qism | Holat | Qayerda |
 |---|---|---|
-| Backend (Django + gunicorn) | ✅ tayyor | `config/`, `core/`, `sales/`, `inventory/`, `purchasing/`, `finance/` |
+| Backend (Django + gunicorn) | ✅ tayyor | `config/`, `core/`, `sales/`, `inventory/`, `purchasing/`, `finance/`, `debts/` |
 | Frontend (HTML shablonlar + CSS + JS) | ✅ tayyor, backend bilan bitta konteynerda | `templates/`, `static/` |
 | Ma'lumotlar bazasi | ✅ PostgreSQL. Lokalda — kompyuteringizda, AWS da — **RDS** | `config/settings.py` → `DATABASES` |
 | Fayllar (rasmlar, Excel) | ✅ lokalda `media/`, AWS da — **S3** (`USE_S3=1`) | `config/settings.py` → `STORAGES` |
 | Docker image | ✅ `Dockerfile` (statik fayllar ichida, WhiteNoise bilan) | `Dockerfile` |
 | Infratuzilma kod sifatida | ✅ Terraform: default VPC, ALB, ASG, RDS, S3, IAM, SG, CloudWatch, ECR | `infra/` |
 | CI/CD | ✅ GitHub Actions: lint → test → build → ECR → rolling deploy | `.github/workflows/ci-cd.yml` |
-| Testlar | ✅ 155 ta test (PostgreSQL da) | `*/tests*.py` |
+| Testlar | ✅ 177 ta test (PostgreSQL da) | `*/tests*.py` |
 | Sirlar | ✅ kodda yo'q: AWS da SSM Parameter Store, lokalda `.env` (gitga kirmaydi) | `infra/main.tf`, `.gitignore` |
 
 **Siz qilishingiz kerak bo'lganlar** (bularni o'zingiz qilasiz, chunki ular sizning AWS akkauntingiz va pulingiz bilan bog'liq):
@@ -105,8 +105,8 @@ Bitta nom bilan: **qatlamli modulli monolit** (Layered Modular Monolith), **Clie
 | **Client-Server** | ✅ | Brauzer (mijoz) → Django server. Kassir, do'kon egasi, platforma egasi — hammasi brauzerdan |
 | **Qatlamli (Layered / N-Tier)** | ✅ asosiy | Kodda: Taqdimot (shablon, JS) → View → **Service / Selector** → Model. Bulutda: ALB → EC2 → RDS va S3 (3-tier) |
 | **MVC** | ✅ (Django MVT) | Model = `models.py`, Controller = `views/`, View = `templates/` |
-| **Monolit (modulli)** | ✅ | Bitta ilova, bitta Docker image, bitta deploy; ichida 5 ta alohida modul |
-| **DDD** | ✅ yengil shakli | Har modul — bitta biznes sohasi (bounded context): Savdo, Ombor, Xarid, Moliya. Nomlar biznes tilida (`Account` = kassa, `StockLot` = partiya) |
+| **Monolit (modulli)** | ✅ | Bitta ilova, bitta Docker image, bitta deploy; ichida 6 ta alohida modul |
+| **DDD** | ✅ yengil shakli | Har modul — bitta biznes sohasi (bounded context): Savdo, Ombor, Xarid, Moliya, Qarzlar. Nomlar biznes tilida (`Account` = kassa, `StockLot` = partiya) |
 | Mikroservislar | ❌ | 1-sabab |
 | Hodisalarga asoslangan (Event-Driven) | ❌ | 4-sabab |
 | Serversiz (Serverless) | ❌ | 5-sabab |
@@ -148,7 +148,7 @@ Qaysi modulni ochmang, fayl nomi uning vazifasini aytadi:
 | `services.py` | **Biznes qoidalari (yozish)** | pul, qoldiq, raqamlash faqat shu yerda o'zgaradi (`transaction.atomic` + `select_for_update`) |
 | `selectors.py` | **O'qish (hisob-kitob)** | hisobot, kassa qoldig'i, ogohlantirishlar — faqat o'qiydi, hech narsani o'zgartirmaydi |
 | `models.py` | Ma'lumot | jadvallar; har jadvalda `organization` — do'konlar bir-birini ko'rmaydi |
-| `tests*.py` | Tekshiruv | `tests_services.py` / `tests_selectors.py` — servislar uchun unit testlar, `tests.py` — sahifa va ruxsat testlari (jami 155) |
+| `tests*.py` | Tekshiruv | `tests_services.py` / `tests_selectors.py` — servislar uchun unit testlar, `tests.py` — sahifa va ruxsat testlari (jami 177) |
 
 Qoida: **view → service (yozish) yoki selector (o'qish) → model**. Modullar bir-birining jadvaliga to'g'ridan-to'g'ri
 yozmaydi, faqat servis orqali (masalan, `sales` → `inventory.services.change_stock()`).
@@ -175,7 +175,7 @@ possystem/
 │                                      shtrix-kod chizish (EAN-13, Code 128) va ichki kodlar
 │
 ├── sales/                  🛒 SAVDO
-│   ├── services.py            create_sale(), create_return(), pay_debt()
+│   ├── services.py            create_sale(), create_return(), pay_debt() (chek bo'yicha yoki eng eskisidan)
 │   ├── selectors.py           hisobot: foyda, top mahsulotlar, xodimlar; Excel varaqlari
 │   └── views/                 pos.py (POS oyna + API) · history.py (savdolar, chek) · customers.py · reports.py
 │
@@ -186,12 +186,18 @@ possystem/
 │   ├── labels.py              etiketka maydonlari, tayyor shablonlar, dizaynni tekshirish
 │   └── views/                 products.py · stock.py · transfers.py · counts.py · excel.py · labels.py
 │
-├── purchasing/             🚚 XARID: services.py (qabul qilish, to'lash), selectors.py (qarz), views.py
+├── purchasing/             🚚 XARID: services.py (qabul qilish, faktura bo'yicha to'lash), selectors.py (ochiq fakturalar)
 │
 ├── finance/                💰 MOLIYA — PULNING YAGONA MANBAI
-│   ├── services.py            record() — kassa balansini o'zgartiradigan YAGONA joy; kirim/chiqim; ko'chirish
+│   ├── models.py              Account (kassa), Transaction (har yozuvning sababi: category), Loan (olingan/berilgan qarz)
+│   ├── services.py            record() — kassa balansini o'zgartiradigan YAGONA joy; kirim/chiqim; ko'chirish; qarz olish/qaytarish
 │   ├── selectors.py           kassa qoldig'i, davr bo'yicha kirdi/chiqdi (Bosh sahifa, Hisobot, Moliya shundan oladi)
-│   └── views.py
+│   └── forms.py · views.py    Kirim / Chiqim oynasi: sabab tanlanadi (ijara, ish haqi, qarzni yopish...)
+│
+├── debts/                  🧾 QARZLAR — hamma ochiq qarz bitta joyda (sales, purchasing, finance'ning USTIDA)
+│   ├── selectors.py           open_debts(): mijoz cheklari, yetkazib beruvchi fakturalari, qarzlar; odam bo'yicha guruhlash
+│   ├── services.py            settle(): tanlangan chek / faktura / qarzni o'z moduli orqali yopadi
+│   └── views.py               Hisobotlar → Qarzlar sahifasi (+ Excel), Kirim/Chiqim oynasi uchun ro'yxat (JSON)
 │
 ├── templates/  static/     🖥  FRONTEND: HTML (modul nomli papkalar), app.css, pos.js, live.js, ui.js
 ├── infra/                  ☁  AWS: Terraform (main.tf, variables.tf, outputs.tf, user_data)
@@ -199,6 +205,15 @@ possystem/
 ├── Dockerfile · docker-compose.yml   📦 image va kompyuterda ishlatish
 └── docs/                   📖 shu hujjat
 ```
+
+### Modullar orasidagi bog'liqlik (faqat yuqoridan pastga)
+
+```
+debts  ──►  sales, purchasing  ──►  finance, inventory  ──►  core
+```
+Quyi modul yuqoridagini hech qachon import qilmaydi: `finance` (pul daftari) `sales` yoki `purchasing` ni bilmaydi,
+ular `finance.services.record()` ni chaqiradi. Bir nechta modulni birlashtiradigan ish (qarzlar ro'yxati) alohida
+`debts/` modulida, hammasining ustida turadi. View va formalar (taqdimot qatlami) istalgan modul servisini chaqira oladi.
 
 ### So'rov yo'li (misol: POS oynada sotish)
 
@@ -316,4 +331,4 @@ yuk oshsa Auto Scaling baribir qo'shadi. Ikki server (standart) — bitta Availa
 - **Monitoring:** CloudWatch → Log groups `/possystem/app`, metrikalar, alarmlar
 - **Auto scaling:** ASG → Activity tab; yuk berish: `hey -z 2m -c 50 http://<alb>/health/`
 - **CI/CD:** GitHub → Actions tab (lint → test → deploy)
-- **Clean code:** `ruff check .` (CI darvozasi), servis qatlami, yupqa view'lar, 155 ta test; murakkablik chegarasi (`ruff --select C901`) ≤ 10
+- **Clean code:** `ruff check .` (CI darvozasi), servis qatlami, yupqa view'lar, 177 ta test; murakkablik chegarasi (`ruff --select C901`) ≤ 10

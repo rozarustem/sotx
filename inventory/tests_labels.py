@@ -70,6 +70,12 @@ class LabelPrintTests(TestCase):
         self.assertContains(page, "13 500")
         self.assertContains(page, "<svg", count=3)  # bread has no barcode: no bars
 
+    def test_empty_sheet_explains_what_to_do(self):
+        make_product(self.org, "Non")
+        page = self.client.get(reverse("label_sheet"), {"template": self.template.pk, "q_1": "0"})
+        self.assertContains(page, 'class="sheet-empty"')
+        self.assertNotContains(page, "window.print()")
+
     def test_print_page_and_barcode_image(self):
         product = make_product(self.org, "Choy", barcode="1234asf45")
         page = self.client.get(reverse("label_print"), {"product": product.pk})

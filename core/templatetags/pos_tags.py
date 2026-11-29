@@ -1,3 +1,4 @@
+import json
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -28,6 +29,30 @@ def role_label(context, code: str) -> str:
 @register.simple_tag(takes_context=True)
 def kind_label(context, code: str) -> str:
     return translate(f"kind_{code}", context.get("lang", "uz"))
+
+
+@register.filter
+def json_attr(value) -> str:
+    """A value as JSON for an HTML attribute (the template's autoescape turns quotes into &quot;)."""
+    return json.dumps(value)
+
+
+@register.filter
+def debt_line(line) -> str:
+    """Goods: "Sut · 2 × 10 000"; a loan: "500 000 · note"."""
+    if line.quantity is None:
+        return " · ".join(part for part in (money(line.price), line.name) if part)
+    return f"{line.name} · {qty(line.quantity)} × {money(line.price)}"
+
+
+@register.simple_tag(takes_context=True)
+def debt_kind_label(context, code: str) -> str:
+    return translate(f"debt_kind_{code}", context.get("lang", "uz"))
+
+
+@register.simple_tag(takes_context=True)
+def reason_label(context, code: str) -> str:
+    return translate(f"reason_{code}", context.get("lang", "uz"))
 
 
 @register.simple_tag(takes_context=True)
@@ -82,7 +107,7 @@ def get_item(mapping, key):
 
 REFERENCE_KEYS = {"sale": "kind_sale", "purchase": "kind_purchase", "return": "kind_refund", "customer": "customer",
                   "supplier": "supplier", "transfer": "transfer_doc", "inventory": "inventory",
-                  "opening": "initial_stock"}
+                  "opening": "initial_stock", "loan": "loan"}
 
 
 @register.simple_tag(takes_context=True)

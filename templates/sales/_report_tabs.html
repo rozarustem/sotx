@@ -1,0 +1,4 @@
+{% load pos_tags %}<nav class="tabs">
+  <a href="{% url 'report' %}" class="{% if request.resolver_match.url_name == 'report' %}on{% endif %}">{% t 'sales_report' %}</a>
+  {% if not user.own_reports_only %}<a href="{% url 'debt_report' %}" class="{% if request.resolver_match.url_name == 'debt_report' %}on{% endif %}">{% t 'debts_report' %}</a>{% endif %}
+</nav>

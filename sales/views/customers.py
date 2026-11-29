@@ -1,4 +1,4 @@
-"""Customers, their credit (nasiya) debts and the customers Excel import / export."""
+"""Customers, their credit (qarz) debts and the customers Excel import / export."""
 from django.contrib import messages
 from django.db.models import Q, Sum
 from django.http import HttpRequest, HttpResponse

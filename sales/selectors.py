@@ -130,7 +130,7 @@ def report_sheets(flt: ReportFilter, report: Report, flow: CashFlow | None) -> l
               s.discount, s.total, s.paid_cash, s.paid_card, s.paid_transfer, s.debt_amount]
              for s in _sales(flt).select_related("cashier", "customer", "branch").order_by("created_at"))
     sales_sheet = Sheet("Sotuvlar", ["Chek №", "Sana", "Filial", "Kassir", "Mijoz", "Jami", "Chegirma",
-                                     "To'lov summasi", "Naqd", "Terminal", "Pul o'tkazish", "Nasiya"], sales,
+                                     "To'lov summasi", "Naqd", "Terminal", "Pul o'tkazish", "Qarz"], sales,
                         widths=(9, 18, 18, 18, 18, 12, 11, 15, 12, 12, 14, 12))
     products = Sheet("Mahsulotlar", ["Mahsulot", "Soni", "Summa"],
                      ([r["name"], r["qty"], r["amount"]] for r in report.top_products), widths=(34, 10, 14))
@@ -148,3 +148,10 @@ def recent_sales(organization_id: int, branch_id: int | None, limit: int = 8):
     """The latest receipts of a branch, newest first."""
     return (Sale.objects.filter(organization_id=organization_id, branch_id=branch_id)
             .select_related("cashier", "customer")[:limit])
+
+
+def open_debt_receipts(organization_id: int):
+    """Credit receipts not fully paid yet, oldest first, with their customer and goods."""
+    return (Sale.objects.filter(organization_id=organization_id, customer__isnull=False,
+                                debt_amount__gt=F("debt_settled"))
+            .order_by("created_at", "pk").select_related("customer").prefetch_related("items"))

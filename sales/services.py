@@ -3,12 +3,12 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import F, Max
 
 from core.errors import BusinessError
 from core.models import Branch, Organization, ReturnReason
 from finance import services as finance
-from finance.models import Transaction
+from finance.models import Account, Transaction
 from inventory.models import Product, StockMovement
 from inventory.services import change_stock, ensure_available
 
@@ -159,6 +159,8 @@ def create_return(*, user, sale_id: int, quantities: dict[int, Decimal], reason:
         debt_offset = max(ZERO, min(refund, sale.debt_amount - already, customer.debt))
         customer.debt -= debt_offset
         customer.save(update_fields=["debt"])
+        sale.debt_settled += debt_offset
+        sale.save(update_fields=["debt_settled"])
 
     sale_return.refund_amount, sale_return.debt_offset = refund, debt_offset
     sale_return.save(update_fields=["refund_amount", "debt_offset"])
@@ -170,21 +172,41 @@ def create_return(*, user, sale_id: int, quantities: dict[int, Decimal], reason:
 
 
 @transaction.atomic
-def pay_debt(*, user, customer_id: int, branch: Branch, amount, method: str) -> DebtPayment:
+def pay_debt(*, user, customer_id: int, branch: Branch, amount, method: str, sale_id: int | None = None,
+             account: Account | None = None, note: str = "") -> DebtPayment:
+    """The customer pays back credit. With `sale_id` the money goes to that receipt (at most what it still owes);
+    without it the oldest open receipts are paid first. The money goes to `account` or the user's till."""
     amount = _money(amount)
     if method not in PAY_METHODS:
         method = "cash"
     customer = Customer.objects.select_for_update().get(pk=customer_id, organization_id=branch.organization_id)
-    if amount <= 0 or amount > customer.debt:
+    sale = Sale.objects.select_for_update().get(pk=sale_id, customer=customer) if sale_id else None
+    if amount <= 0 or amount > customer.debt or (sale is not None and amount > sale.open_debt):
         raise BusinessError("pay_mismatch")
     customer.debt -= amount
     customer.save(update_fields=["debt"])
-    payment = DebtPayment.objects.create(organization_id=customer.organization_id, customer=customer,
+    _settle_receipts(customer, amount, first=sale)
+    payment = DebtPayment.objects.create(organization_id=customer.organization_id, customer=customer, sale=sale,
                                          branch=branch, amount=amount, method=method, user=user)
-    finance.record(account=finance.register_for(branch, user), method=method, amount=amount,
-                   kind=Transaction.Kind.DEBT_PAYMENT, user=user, reference=f"customer #{customer.pk}",
-                   note=customer.name)
+    finance.record(account=account or finance.register_for(branch, user), method=method, amount=amount,
+                   kind=Transaction.Kind.DEBT_PAYMENT, user=user,
+                   reference=f"sale #{sale.number}" if sale else f"customer #{customer.pk}",
+                   note=f"{customer.name} {note}".strip()[:200])
     return payment
+
+
+def _settle_receipts(customer: Customer, amount: Decimal, first: Sale | None = None) -> None:
+    """Mark credit receipts as paid: the chosen one first, then the oldest open ones."""
+    receipts = list(Sale.objects.select_for_update().filter(customer=customer, debt_amount__gt=F("debt_settled"))
+                    .order_by("created_at", "pk"))
+    receipts.sort(key=lambda sale: first is None or sale.pk != first.pk)  # stable: keeps oldest-first order
+    for sale in receipts:
+        if amount <= 0:
+            break
+        part = min(amount, sale.open_debt)
+        sale.debt_settled += part
+        sale.save(update_fields=["debt_settled"])
+        amount -= part
 
 
 @transaction.atomic

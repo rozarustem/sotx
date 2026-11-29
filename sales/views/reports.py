@@ -48,3 +48,4 @@ def report_excel(request: HttpRequest) -> HttpResponse:
     sheets = selectors.report_sheets(flt, selectors.build_report(flt), _flow(request, flt))
     # xlsx_response also keeps a copy in object storage (Amazon S3 in the cloud).
     return xlsx_response(f"hisobot_{flt.start}_{flt.end}.xlsx", sheets, org_id=request.org.pk)
+

@@ -1,12 +1,12 @@
 {% load pos_tags static l10n %}<!doctype html>
 <html lang="{{ lang }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ template.name }}</title>
-<link rel="stylesheet" href="{% static 'css/labels.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/labels.css' %}?v=2">
 <style>@page { size: {{ template.width_mm|unlocalize }}mm {{ template.height_mm|unlocalize }}mm; margin: 0; }</style>
 </head>
 <body class="label-sheet">
   <div class="sheet-bar"><b>{{ template }}</b> · {{ labels|length }}
-    <button type="button" onclick="window.print()">🖨 {% t 'print' %}</button></div>
+    {% if labels %}<button type="button" onclick="window.print()">🖨 {% t 'print' %}</button>{% endif %}</div>
   {% for v in labels %}{% include 'inventory/_label.html' with width=template.width_mm height=template.height_mm elements=template.elements %}
-  {% empty %}<p>{% t 'no_data' %}</p>{% endfor %}
+  {% empty %}<p class="sheet-empty">ℹ️ {% t 'labels_sheet_empty' %}</p>{% endfor %}
 </body></html>

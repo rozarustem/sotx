@@ -204,6 +204,22 @@
     const rows = [...form.querySelectorAll("#lpRows tr[data-id]")];
     const scan = $("lpScan");
     const msg = $("lpMsg");
+    const printButton = $("lpPrint");
+
+    // The print button works only when at least one label is chosen: no empty sheets.
+    const totalCount = () => rows.reduce((sum, r) => sum + Math.max(0, Number(r.querySelector("input").value) || 0), 0);
+    function showTotal() {
+      const total = totalCount();
+      $("lpTotal").textContent = total ? `${form.dataset.selected}: ${total}` : "";
+      printButton.disabled = total === 0;
+      printButton.title = total ? "" : form.dataset.pick;
+    }
+    form.addEventListener("input", (ev) => { if (ev.target.name?.startsWith("q_")) showTotal(); });
+    form.addEventListener("submit", (ev) => {
+      if (totalCount() > 0) return;
+      ev.preventDefault();
+      msg.textContent = form.dataset.pick;
+    });
 
     function bump(row) {
       const input = row.querySelector("input");
@@ -212,6 +228,7 @@
       void row.offsetWidth; // restart the highlight animation
       row.classList.add("flash");
       row.scrollIntoView({block: "center"});
+      showTotal();
     }
 
     function filter(text) {
@@ -237,7 +254,10 @@
       }
     });
 
-    const preset = rows.find((r) => r.dataset.id === form.dataset.preset);
+    // Opened from one product (🏷 in the list) or the shop has a single product: start with 1 label.
+    const preset = rows.find((r) => r.dataset.id === form.dataset.preset) || (rows.length === 1 ? rows[0] : null);
     if (preset) bump(preset);
+    showTotal();
+    if (!preset) msg.textContent = form.dataset.pick;
   }
 })();

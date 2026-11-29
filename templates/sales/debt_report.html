@@ -1,0 +1,38 @@
+{% extends 'base.html' %}{% load pos_tags %}
+{% block page_title %}{% t 'reports' %}{% endblock %}
+{% block content %}
+{% include 'sales/_report_tabs.html' %}
+<form method="get" class="card filters">
+  <div class="inline">
+    <a class="btn {% if side == 'in' %}on{% endif %}" href="?side=in">{% t 'owed_to_us' %}</a>
+    <a class="btn {% if side == 'out' %}on{% endif %}" href="?side=out">{% t 'we_owe' %}</a>
+  </div>
+  <input type="hidden" name="side" value="{{ side }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="{% t 'debt_filter' %}" aria-label="{% t 'search' %}" class="w-md">
+  <button class="btn primary">{% t 'show' %}</button>
+  <a class="btn" href="?side={{ side }}&q={{ q|urlencode }}&format=xlsx">📤 {% t 'excel_export' %}</a>
+</form>
+
+<div class="card">
+  <div class="card-head"><h3>{% if side == 'in' %}{% t 'owed_to_us' %}{% else %}{% t 'we_owe' %}{% endif %} · {{ parties|length }}</h3>
+    <b class="{% if side == 'in' %}green{% else %}red{% endif %}">{% t 'total' %}: {{ total|money }}</b></div>
+  <div class="table-wrap"><table class="debt-report">
+    <thead><tr><th>{% t 'name' %}</th><th>{% t 'kind' %}</th><th>{% t 'phone' %}</th><th class="num">{% t 'documents' %}</th>
+      <th>{% t 'oldest_debt' %}</th><th class="num">{% t 'debt_left' %}</th></tr></thead>
+    {% for p in parties %}
+    <tbody>
+      <tr><td><details><summary><b>{{ p.who }}</b></summary>
+          <ul class="debt-lines">{% for d in p.debts %}
+            <li><b>{{ d.document|default:'—' }}</b> · {{ d.day|date:"d.m.Y" }} · <b>{{ d.open|money }}</b>
+              <small class="muted">{% for line in d.lines %}{{ line|debt_line }}{% if not forloop.last %} · {% endif %}{% endfor %}</small></li>{% endfor %}</ul></details></td>
+        <td><span class="badge">{% debt_kind_label p.kind %}</span></td>
+        <td>{{ p.phone|default:'' }}</td>
+        <td class="num">{{ p.debts|length }}</td>
+        <td>{{ p.oldest|date:"d.m.Y" }}</td>
+        <td class="num"><b class="{% if side == 'in' %}green{% else %}red{% endif %}">{{ p.total|money }}</b></td></tr>
+    </tbody>
+    {% empty %}<tbody><tr><td colspan="6" class="empty">{% if side == 'in' %}{% t 'nobody_owes_us' %}{% else %}{% t 'we_owe_nobody' %}{% endif %}</td></tr></tbody>
+    {% endfor %}
+  </table></div>
+</div>
+{% endblock %}

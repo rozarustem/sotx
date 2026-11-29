@@ -1,6 +1,7 @@
 {% extends 'base.html' %}{% load pos_tags %}
 {% block page_title %}{% t 'reports' %}{% endblock %}
 {% block content %}
+{% include 'sales/_report_tabs.html' %}
 {% with branch_q=f.branch|default:flt.branch_id|default_if_none:'all' %}
 <form method="get" class="card filters">
   <div class="inline">

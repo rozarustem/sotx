@@ -40,6 +40,10 @@
     $("changeRow").hidden = change <= 0;
     $("count").textContent = cart.size;
     document.querySelectorAll(".pay-btn").forEach((b) => (b.disabled = cart.size === 0 || busy));
+    // Credit is always given to someone: without a chosen customer the button stays off.
+    const debtButton = document.querySelector(".pay-btn.debt");
+    debtButton.disabled ||= selectedCustomer === null;
+    debtButton.title = selectedCustomer === null ? cfg.i18n.debtNeedsCustomer : "";
   }
 
   // ---------- cart ----------
@@ -195,20 +199,20 @@
     $("discount").value = 0;
     $("given").value = "";
     $("msg").textContent = "";
+    chooseCustomer(null); // the next sale starts without a customer
     render();
     $("search").value = "";
     $("search").focus();
   }
 
   /** Sends the sale. method: "cash" | "card" | "transfer" | "debt". Returns true on success. */
-  async function checkout(method, {customerId = null, prepay = 0} = {}) {
+  async function checkout(method, {customerId = selectedCustomer} = {}) {
     if (busy || cart.size === 0) return false;
     busy = true; // blocks double clicks / repeated hotkeys => never two sales for one basket
     updateTotals();
     const t = total();
     const payment = {cash: 0, card: 0, transfer: 0};
     if (method === "cash") payment.cash = Math.max(num("given"), t);
-    else if (method === "debt") payment.cash = Math.min(prepay, t);
     else payment[method] = t;
     const errorBox = method === "debt" ? $("debtMsg") : $("msg");
     errorBox.textContent = "";
@@ -266,75 +270,126 @@
   }
   $("clear").addEventListener("click", () => { if (!cart.size || confirm(cfg.i18n.clearConfirm)) reset(); });
 
-  // ---------- credit dialog ----------
-  function openDebt() {
-    selectedCustomer = null;
-    $("debtTotal").textContent = fmt(total());
-    $("custSearch").value = "";
-    $("prepay").value = "";
-    $("debtMsg").textContent = "";
-    $("custAdd").open = customers.length === 0;
-    renderCustomers();
-    $("debtModal").hidden = false;
-    (customers.length ? $("custSearch") : $("newName")).focus();
-  }
-  const closeDebt = () => { $("debtModal").hidden = true; $("search").focus(); };
+  // ---------- customer of the sale: search on top of the cart, 👤+ adds a new one ----------
+  const customerById = (id) => customers.find((c) => c.id === id) || null;
 
-  function renderCustomers() {
-    const q = $("custSearch").value.trim().toLowerCase();
-    const list = customers.filter((c) => !q || c.name.toLowerCase().includes(q) || (c.phone || "").includes(q));
-    $("custList").innerHTML = list.length ? list.slice(0, 50).map((c) => `
-      <button class="cust ${selectedCustomer === c.id ? "on" : ""}" data-id="${c.id}">
+  function chooseCustomer(customer) {
+    selectedCustomer = customer ? customer.id : null;
+    $("custChosen").hidden = !customer;
+    $("custDrop").hidden = true;
+    $("custQuery").value = "";
+    updateTotals();
+    if (!customer) return;
+    $("custName").textContent = customer.name;
+    $("custPhone").textContent = customer.phone || "";
+    $("custDebt").hidden = !(Number(customer.debt) > 0);
+    $("custDebt").textContent = `${cfg.i18n.balance}: ${fmt(Number(customer.debt))}`;
+    $("msg").textContent = "";
+  }
+
+  function findCustomers(query) {
+    const q = query.trim().toLowerCase();
+    if (!q) return customers.slice(0, 8);
+    const digits = q.replace(/\D/g, "");
+    return customers.filter((c) => c.name.toLowerCase().includes(q)
+      || (digits && (c.phone || "").replace(/\D/g, "").includes(digits))).slice(0, 8);
+  }
+
+  function showCustomerDrop() {
+    const list = findCustomers($("custQuery").value);
+    $("custDrop").innerHTML = list.length ? list.map((c) => `
+      <button type="button" class="cust" data-id="${c.id}">
         <b>${esc(c.name)}</b> <span class="muted">${esc(c.phone)}</span>
         ${Number(c.debt) > 0 ? `<span class="badge warn">${esc(cfg.i18n.balance)}: ${fmt(Number(c.debt))}</span>` : ""}
       </button>`).join("") : `<p class="muted center">${esc(cfg.i18n.noCustomers)}</p>`;
-    $("debtConfirm").disabled = selectedCustomer === null;
+    $("custDrop").hidden = false;
   }
 
-  $("custSearch").addEventListener("input", renderCustomers);
-  $("custList").addEventListener("click", (e) => {
+  $("custQuery").addEventListener("input", showCustomerDrop);
+  $("custQuery").addEventListener("focus", showCustomerDrop);
+  $("custQuery").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const first = findCustomers($("custQuery").value)[0];
+      if (first) { chooseCustomer(first); $("search").focus(); }
+    } else if (e.key === "Escape") {
+      $("custDrop").hidden = true;
+    }
+  });
+  $("custDrop").addEventListener("mousedown", (e) => e.preventDefault()); // keep focus until the click lands
+  $("custDrop").addEventListener("click", (e) => {
     const btn = e.target.closest(".cust");
     if (!btn) return;
-    selectedCustomer = Number(btn.dataset.id);
-    renderCustomers();
-    $("debtConfirm").focus();
+    chooseCustomer(customerById(Number(btn.dataset.id)));
+    $("search").focus();
   });
+  $("custQuery").addEventListener("blur", () => { $("custDrop").hidden = true; });
+  $("custClear").addEventListener("click", () => chooseCustomer(null));
+
+  // new customer dialog
+  const newFields = ["newName", "newPhone", "newAddress", "newNote"];
+  function openNewCustomer() {
+    newFields.forEach((id) => { $(id).value = ""; });
+    const typed = $("custQuery").value.trim();
+    if (typed) $(/^[+\d\s()-]+$/.test(typed) ? "newPhone" : "newName").value = typed; // keep what was searched
+    $("custMsg").textContent = "";
+    $("custDrop").hidden = true;
+    $("custModal").hidden = false;
+    $("newName").focus();
+  }
+  const closeNewCustomer = () => { $("custModal").hidden = true; };
 
   async function addCustomer() {
     const name = $("newName").value.trim();
     if (!name) { $("newName").focus(); return; }
     $("newSave").disabled = true;
-    $("debtMsg").textContent = "";
+    $("custMsg").textContent = "";
     try {
       const res = await fetch(cfg.customerUrl, {
         method: "POST",
         headers: {"Content-Type": "application/json", "X-CSRFToken": cfg.csrf},
-        body: JSON.stringify({name, phone: $("newPhone").value.trim()}),
+        body: JSON.stringify({name, phone: $("newPhone").value.trim(), address: $("newAddress").value.trim(),
+                              note: $("newNote").value.trim()}),
       });
       const data = await res.json().catch(() => ({ok: false, error: `HTTP ${res.status}`}));
-      if (!data.ok) { $("debtMsg").textContent = data.error; return; }
+      if (!data.ok) { $("custMsg").textContent = data.error; return; }
       customers.unshift(data.customer);
-      selectedCustomer = data.customer.id; // the new customer is selected right away
-      $("newName").value = "";
-      $("newPhone").value = "";
-      $("custAdd").open = false;
-      $("custSearch").value = "";
-      renderCustomers();
-      $("debtConfirm").focus();
+      chooseCustomer(data.customer); // the new customer is the buyer right away
+      closeNewCustomer();
+      $("search").focus();
     } finally {
       $("newSave").disabled = false;
     }
   }
+  $("custNew").addEventListener("click", openNewCustomer);
+  $("custCancel").addEventListener("click", closeNewCustomer);
   $("newSave").addEventListener("click", addCustomer);
-  [$("newName"), $("newPhone")].forEach((el) => el.addEventListener("keydown", (e) => {
+  newFields.forEach((id) => $(id).addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); addCustomer(); }
   }));
+
+  // ---------- credit dialog: only for the chosen customer ----------
+  function openDebt() {
+    const customer = customerById(selectedCustomer);
+    if (!customer) { // credit always needs a customer: choose one or add a new one
+      $("msg").textContent = cfg.i18n.debtNeedsCustomer;
+      $("custQuery").focus();
+      return;
+    }
+    $("debtCustomer").textContent = customer.phone ? `${customer.name} · ${customer.phone}` : customer.name;
+    $("debtTotal").textContent = fmt(total());
+    $("debtMsg").textContent = "";
+    $("debtConfirm").disabled = false;
+    $("debtModal").hidden = false;
+    $("debtConfirm").focus();
+  }
+  const closeDebt = () => { $("debtModal").hidden = true; $("search").focus(); };
 
   $("debtCancel").addEventListener("click", closeDebt);
   $("debtConfirm").addEventListener("click", async () => {
     if (selectedCustomer === null) return;
     $("debtConfirm").disabled = true;
-    const ok = await checkout("debt", {customerId: selectedCustomer, prepay: num("prepay")});
+    const ok = await checkout("debt", {customerId: selectedCustomer});
     if (ok) $("debtModal").hidden = true;
     else $("debtConfirm").disabled = false;
   });
@@ -467,6 +522,10 @@
       if (e.key === "Escape") { e.preventDefault(); closeDebt(); }
       return;
     }
+    if (!$("custModal").hidden) {
+      if (e.key === "Escape") { e.preventDefault(); closeNewCustomer(); }
+      return;
+    }
     if (!$("returnModal").hidden) {
       if (e.key === "Escape") { e.preventDefault(); closeReturn(); }
       return;
@@ -475,6 +534,7 @@
     const keys = {F8: "cash", F9: "card", F10: "transfer", F11: "debt"};
     if (keys[e.key]) { e.preventDefault(); pay(keys[e.key]); return; }
     if (e.key === "F2") { e.preventDefault(); $("search").focus(); $("search").select(); }
+    if (e.key === "F3") { e.preventDefault(); $("custQuery").focus(); }
     if (e.key === "Escape" && cart.size && confirm(cfg.i18n.clearConfirm)) reset();
   });
 

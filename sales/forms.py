@@ -6,8 +6,8 @@ from .models import Customer
 
 
 class CustomerForm(TenantFormMixin, forms.ModelForm):
-    LABELS = {"name": "name", "phone": "phone", "note": "note"}
+    LABELS = {"name": "name", "phone": "phone", "address": "address", "note": "note"}
 
     class Meta:
         model = Customer
-        fields = ["name", "phone", "note"]
+        fields = ["name", "phone", "address", "note"]

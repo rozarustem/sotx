@@ -19,6 +19,7 @@ urlpatterns = [
     path("finance/", include("finance.urls")),
     path("customers/", include(customer_urls)),
     path("staff/", include(staff_urls)),
+    path("reports/debts/", include("debts.urls")),
     path("reports/", include(report_urls)),
     path("settings/", include(settings_urls)),
 ]

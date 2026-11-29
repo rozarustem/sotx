@@ -9,10 +9,11 @@ from core.errors import BusinessError
 from core.i18n import translate
 from core.permissions import module_required
 from core.templatetags.pos_tags import money
+from debts import services as debt_services
 
 from . import selectors, services
 from .forms import AccountForm, CashForm, MoveForm
-from .models import METHODS, Account, Transaction
+from .models import LOAN_OPENS, METHODS, Account, Transaction
 
 CASH_DIALOGS = [("in", "incomeDialog", "kind_income"), ("out", "expenseDialog", "kind_expense")]
 
@@ -30,7 +31,8 @@ def finance(request: HttpRequest) -> HttpResponse:
         "accounts": branch_accounts, "all_accounts": accounts, "transactions": txs[:300], "sums": sums,
         "method_totals": method_totals, "kinds": Transaction.Kind.values, "methods": METHODS, "f": get,
         "move_form": MoveForm(request=request),
-        "cash_dialogs": [(direction, dialog_id, title, CashForm(request=request, auto_id=f"{direction}_%s"))
+        "cash_dialogs": [(direction, dialog_id, title,
+                          CashForm(request=request, income=direction == "in", auto_id=f"{direction}_%s"))
                          for direction, dialog_id, title in CASH_DIALOGS]})
 
 
@@ -41,20 +43,31 @@ def cash(request: HttpRequest, direction: str) -> HttpResponse:
     if direction not in ("in", "out"):
         raise Http404
     income = direction == "in"
-    form = CashForm(request.POST, request=request)
+    form = CashForm(request.POST, request=request, income=income)
     if not form.is_valid():
         messages.error(request, "; ".join(" ".join(errors) for errors in form.errors.values()))
         return redirect("finance")
     data = form.cleaned_data
     try:
-        services.income_or_expense(account=data["account"], method=data["method"], amount=data["amount"],
-                                   income=income, user=request.user, note=data["note"])
+        _post_cash(request, data, income)
     except BusinessError as exc:
         messages.error(request, f"{translate(exc.code, request.lang)} {exc.detail or ''}".strip())
     else:
         label = translate("kind_income" if income else "kind_expense", request.lang)
         messages.success(request, f"{label}: {money(data['amount'])} ({data['account'].name})")
     return redirect("finance")
+
+
+def _post_cash(request: HttpRequest, data: dict, income: bool) -> None:
+    """A debt reason settles the chosen receipt / invoice / loan; a loan reason opens a loan; others are plain."""
+    common = {"account": data["account"], "method": data["method"], "amount": data["amount"], "user": request.user,
+              "note": data["note"]}
+    if data.get("debt") is not None:
+        debt_services.settle(data["debt"], **common)
+    elif data["reason"] in LOAN_OPENS:
+        services.open_loan(reason=data["reason"], person=data["person"], **common)
+    else:
+        services.income_or_expense(income=income, category=data["reason"], **common)
 
 
 @module_required("finance")

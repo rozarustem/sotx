@@ -8,10 +8,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from django.db.models import Q, Sum
+from django.db.models import F, Q, Sum
 from django.utils import timezone
 
-from .models import METHODS, Account, Transaction
+from .models import METHODS, Account, Loan, Transaction
 
 ZERO = Decimal("0")
 # Order in which movements are listed: money in first, then money out.
@@ -152,3 +152,8 @@ def _date_filters(params) -> dict:
 
 def income_expense(txs) -> dict:
     return txs.aggregate(income=Sum("amount", filter=Q(amount__gt=0)), expense=Sum("amount", filter=Q(amount__lt=0)))
+
+
+def open_loans(organization_id: int, direction: str):
+    """Loans not fully paid back yet, oldest first."""
+    return Loan.objects.filter(organization_id=organization_id, direction=direction, amount__gt=F("returned"))

@@ -43,14 +43,14 @@ def pos(request: HttpRequest) -> HttpResponse:
         "returnUrl": reverse("api_return"),
         "canReturn": request.user.can("returns"),
         "csrf": get_token(request),
-        "customers": [{"id": c.pk, "name": c.name, "phone": c.phone, "debt": plain_number(c.debt)}
-                      for c in Customer.objects.filter(organization=request.org)],
+        "customers": [_customer_json(c) for c in Customer.objects.filter(organization=request.org)],
         "i18n": {key: translate(key_id, lang) for key, key_id in [
             ("stock", "stock"), ("processing", "processing"), ("stockWarning", "stock_warning"),
             ("clearConfirm", "clear_confirm"), ("balance", "balance"), ("noCustomers", "no_data"),
             ("saleNo", "sale_no"), ("canReturn", "can_return"), ("returnDone", "return_done"),
             ("refund", "refund"), ("paidWith", "paid_with"), ("debtFirst", "debt_first"),
-            ("outOfStock", "out_of_stock_pos"), ("statusOut", "status_out")]},
+            ("outOfStock", "out_of_stock_pos"), ("statusOut", "status_out"),
+            ("debtNeedsCustomer", "debt_needs_customer")]},
     }
     return render(request, "sales/pos.html", {
         "pos_config": config,
@@ -82,7 +82,7 @@ def api_products(request: HttpRequest) -> JsonResponse:
 @module_required("pos")
 @require_POST
 def api_customer_create(request: HttpRequest) -> JsonResponse:
-    """Quick-add a customer from the POS credit dialog."""
+    """Quick-add a customer from the POS customer bar (👤+): name, phone, address, note."""
     try:
         payload = json.loads(request.body)
     except ValueError:
@@ -94,8 +94,12 @@ def api_customer_create(request: HttpRequest) -> JsonResponse:
     customer = form.save(commit=False)
     customer.organization = request.org
     customer.save()
-    return JsonResponse({"ok": True, "customer": {"id": customer.pk, "name": customer.name,
-                                                  "phone": customer.phone, "debt": "0"}})
+    return JsonResponse({"ok": True, "customer": _customer_json(customer)})
+
+
+def _customer_json(customer: Customer) -> dict:
+    return {"id": customer.pk, "name": customer.name, "phone": customer.phone, "address": customer.address,
+            "debt": plain_number(customer.debt)}
 
 
 @module_required("pos")

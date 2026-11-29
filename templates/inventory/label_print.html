@@ -5,7 +5,8 @@
 {% if not templates %}<p class="note-box">ℹ️ {% t 'no_label_templates' %} <a href="{% url 'label_list' %}">{% t 'labels' %} →</a></p>
 {% else %}
 <form method="get" action="{% url 'label_sheet' %}" target="_blank" id="labelPrint" data-preset="{{ preset_product }}"
-      data-not-found="{% t 'barcode_not_found' %}">
+      data-not-found="{% t 'barcode_not_found' %}" data-selected="{% t 'labels_selected' %}"
+      data-pick="{% t 'labels_pick_count' %}">
   <div class="bar">
     <span class="inline">
       <select name="template" aria-label="{% t 'labels' %}" required>
@@ -14,7 +15,8 @@
       <input id="lpScan" placeholder="▥ {% t 'scan_or_search' %}" class="w-md" autocomplete="off" autofocus>
       <span id="lpMsg" class="muted"></span>
     </span>
-    <button class="btn primary">🖨 {% t 'print_labels' %}</button>
+    <span class="inline"><span id="lpTotal" class="muted"></span>
+      <button class="btn primary" id="lpPrint">🖨 {% t 'print_labels' %}</button></span>
   </div>
   <div class="table-wrap"><table>
     <thead><tr><th>{% t 'name' %}</th><th>{% t 'barcode' %}</th><th class="num">{% t 'price' %}</th><th class="num">{% t 'label_count' %}</th></tr></thead>
@@ -31,4 +33,4 @@
 </form>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/labels.js' %}?v=1"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/labels.js' %}?v=2"></script>{% endblock %}
