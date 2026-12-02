@@ -12,7 +12,6 @@ __pycache__
 backups
 demo_credentials.txt
 *.log
-.claude
 .ruff_cache
 docs
 # notes and docs are not needed to run the app

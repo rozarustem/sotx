@@ -13,5 +13,4 @@ demo_credentials.txt
 server.log
 server.err.log
 backups/
-.claude/settings.local.json
 infra/*.tfplan
