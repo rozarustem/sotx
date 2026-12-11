@@ -2,13 +2,13 @@
 {# Profile drop-down in the top bar: who is signed in, the company, and Log out. #}
 <details class="dropdown profile-menu">
   <summary aria-label="{% t 'profile' %}">
-    <span class="avatar">{{ user.display_name|first|upper }}</span>
+    <span class="avatar">{{ user.display_name|upper }}</span>
     <span class="who"><b>{{ user.display_name }}</b><small>{% if org %}{% role_label user.role %}{% else %}{% t 'platform' %}{% endif %}</small></span>
     <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
   </summary>
   <div class="dropdown-panel profile-panel">
     <div class="profile-head">
-      <span class="avatar lg">{{ user.display_name|first|upper }}</span>
+      <span class="avatar lg">{{ user.display_name|upper }}</span>
       <div><b>{{ user.display_name }}</b><small>{% if org %}{% role_label user.role %}{% else %}{% t 'platform' %}{% endif %}</small></div>
     </div>
 
